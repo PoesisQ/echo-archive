@@ -1,5 +1,4 @@
 import { localServer } from './runtime.js';
-import { findCatalogArtwork } from './music-browser.js';
 
 const appleHosts = new Set(['music.apple.com', 'itunes.apple.com']);
 const appleImageHost = /^(?:is\d+(?:-ssl)?|a\d+)\.mzstatic\.com$/i;
@@ -94,6 +93,15 @@ function alternateImage(value) {
   return appleImageAt600(url) || url.href;
 }
 
+async function lookupCatalogArtwork(options) {
+  try {
+    const { findCatalogArtwork } = await import('./music-browser.js?v=3');
+    return await findCatalogArtwork?.(options) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function findAlternateCovers(item, board, { signal, exclude } = {}) {
   if (!item || !['albums', 'artists'].includes(board) || signal?.aborted) return [];
   const timer = AbortSignal.timeout(6_500);
@@ -106,9 +114,9 @@ export async function findAlternateCovers(item, board, { signal, exclude } = {})
   const preferred = album ? await linkedAlbumCover(item, { signal: deadline }) : '';
   if (preferred && !seen.has(preferred)) return unique([preferred, archive]);
   if (deadline.aborted) return unique([archive]);
-  const discovered = await findCatalogArtwork({
+  const discovered = await lookupCatalogArtwork({
     type: album ? 'album' : 'artist', title: item.title, creator: item.creator, date: item.date, signal: deadline,
     accept: (value) => { const url = alternateImage(value); return Boolean(url && !seen.has(url)); },
-  }).catch(() => []);
+  });
   return unique([...discovered, archive]).slice(0, 4);
 }

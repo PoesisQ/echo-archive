@@ -203,7 +203,7 @@ export function createApp(board, draw) {
           const { searchBangumi } = await import('./bangumi.js');
           result = await searchBangumi({ query: fields.get('query'), category: fields.get('filter') });
         } else {
-          const { searchMusicBrowser } = await import('./music-browser.js');
+          const { searchMusicBrowser } = await import('./music-browser.js?v=3');
           result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query: fields.get('query'), source: fields.get('filter') });
         }
         if (!form.isConnected) return;
