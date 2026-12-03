@@ -1,3 +1,5 @@
+import { normalizeAlbumSelections } from './album-selection.js';
+
 const maxArtwork = 10 * 1024 * 1024;
 const formats = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
 const storagePath = new URL('.', import.meta.url).pathname;
@@ -153,6 +155,13 @@ export function browserStore(board, loadSeed) {
           conflict = true;
           transaction.abort();
           return;
+        }
+        if (board === 'albums') {
+          const selections = {
+            ...normalizeAlbumSelections(request.result?.albumSelections, items),
+            ...normalizeAlbumSelections(input.albumSelections, items),
+          };
+          if (Object.keys(selections).length) next.albumSelections = selections;
         }
         records.put(next, board);
       };

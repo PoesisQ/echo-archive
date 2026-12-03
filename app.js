@@ -1,5 +1,6 @@
 import { localServer } from './runtime.js';
-import { browserStore } from './browser-store.js';
+import { browserStore } from './browser-store.js?v=4';
+import { albumItemsAtLimit, albumSelectionSizes, normalizeAlbumSelections } from './album-selection.js';
 
 export const dialog = document.querySelector('#dialog');
 export const categories = ['动画', '电影', '书籍', '游戏', '音乐', '剧集', '其他'];
@@ -87,10 +88,12 @@ function musicLimit(search = window.location.search) {
 export function createApp(board, draw) {
   const name = { albums: '专辑', artists: '音乐人', works: '作品' }[board];
   const isWorks = board === 'works';
+  const isAlbum = board === 'albums';
   const limit = isWorks ? null : musicLimit();
   const unranked = document.body.classList.contains('poster-page');
   const startOwnButton = document.querySelector('#start-own');
   const shareButton = document.querySelector('#share-music');
+  const albumPickerButton = document.querySelector('#pick-albums');
   const api = `/api/boards/${board}`;
   const loadSeed = () => request(new URL(`./data/${board}.json`, import.meta.url));
   const storage = localServer ? {
@@ -103,23 +106,64 @@ export function createApp(board, draw) {
   let pending = false;
   const events = new Map();
 
-  function update() {
-    if (!boardData) return;
-    if (startOwnButton) startOwnButton.hidden = !boardData.demo;
-    if (shareButton) shareButton.hidden = boardData.items.length === 0;
-    draw(isWorks ? boardData : { ...boardData, items: boardData.items.slice(0, limit) });
+  function itemsInView() {
+    if (!boardData) return [];
+    if (isAlbum) return albumItemsAtLimit(boardData, limit);
+    return isWorks ? boardData.items : boardData.items.slice(0, limit);
   }
 
-  async function save(items, demo = boardData.demo) {
+  function canPickAlbums() {
+    return isAlbum && albumSelectionSizes.includes(limit) && (boardData?.items.length ?? 0) > limit;
+  }
+
+  function hasAlbumSelection() {
+    return canPickAlbums() && Array.isArray(boardData.albumSelections?.[limit]);
+  }
+
+  function update() {
+    if (!boardData) return;
+    const items = itemsInView();
+    if (startOwnButton) startOwnButton.hidden = !boardData.demo;
+    if (shareButton) shareButton.hidden = items.length === 0;
+    if (albumPickerButton) {
+      albumPickerButton.hidden = !canPickAlbums();
+      albumPickerButton.textContent = `挑选 Top ${limit}`;
+    }
+    draw(isWorks ? boardData : { ...boardData, items });
+  }
+
+  async function save(items, demo = boardData.demo, albumSelections = boardData.albumSelections) {
     if (pending) throw new Error('正在保存，请稍后再试。');
     pending = true;
     try {
-      boardData = await storage.write({ revision: boardData.revision, demo, items }, boardData);
+      const input = { revision: boardData.revision, demo, items };
+      if (isAlbum && albumSelections) input.albumSelections = albumSelections;
+      boardData = await storage.write(input, boardData);
       update();
       return boardData;
     } finally {
       pending = false;
     }
+  }
+
+  async function saveAlbumSelection(ids) {
+    if (!canPickAlbums()) throw new Error('当前档位已可显示全部专辑。');
+    const selections = normalizeAlbumSelections({ ...boardData.albumSelections, [limit]: ids }, boardData.items);
+    if (!Array.isArray(ids) || !selections[limit] || selections[limit].length !== ids.length) {
+      throw new Error('有选中的专辑已经变动，请关闭窗口后重新挑选。');
+    }
+    await save(boardData.items, boardData.demo, selections);
+  }
+
+  async function showAlbumPicker() {
+    if (!canPickAlbums()) return;
+    const { openAlbumPicker } = await import('./album-picker.js?v=4');
+    openAlbumPicker({
+      items: boardData.items,
+      selectedIds: itemsInView().map(({ id }) => id),
+      limit,
+      save: saveAlbumSelection,
+    });
   }
 
   function showData() {
@@ -223,7 +267,14 @@ export function createApp(board, draw) {
   }
 
   function showEditor(item = {}, editing = false) {
-    const filled = !isWorks && !editing && boardData.items.length >= limit;
+    const visible = itemsInView();
+    const customSelection = hasAlbumSelection();
+    let replacements = [];
+    if (!isWorks && !editing) {
+      if (visible.length >= limit) replacements = visible;
+      else if (customSelection && boardData.items.length >= 30) replacements = boardData.items;
+    }
+    const filled = replacements.length > 0;
     const field = (key, label, options = '') => `<label class="field">${label}<input name="${key}" value="${esc(item[key])}" ${options}></label>`;
     const dateLabel = board === 'artists' ? '出道或成立年份' : '发行或上映日期';
     openDialog(`${editing ? '编辑' : '录入'}${name}`, `<form class="entry-form">
@@ -238,7 +289,7 @@ export function createApp(board, draw) {
       ${isWorks ? `<label class="field full">作品简介<textarea name="description" maxlength="3000">${esc(item.description)}</textarea></label>` : ''}
       <label class="field full">我的笔记<textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
       ${isWorks && !editing ? '<label class="field">初始推荐指数（可稍后打分）<input name="initialScore" type="number" min="0" max="10" step="0.1" placeholder="0–10"></label>' : ''}
-      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...boardData.items.slice(0, limit).map((current, index) => [current.id, unranked ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
+      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...replacements.map((current, index) => [current.id, unranked || replacements !== visible ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
       </div><p class="form-error" role="alert" hidden></p><div class="dialog-actions">${actionButton(editing ? '取消' : '返回搜索', editing ? 'detail' : 'add', item.id)}<button class="button primary" type="submit">${editing ? '保存修改' : '加入档案'}</button></div>
       </form>`);
     const form = dialog.querySelector('form');
@@ -265,7 +316,7 @@ export function createApp(board, draw) {
           });
         }
         const replace = data.get('replace');
-        if (!isWorks && !editing && boardData.items.length >= limit && !boardData.items.slice(0, limit).some((current) => current.id === replace)) {
+        if (filled && !replacements.some((current) => current.id === replace)) {
           throw new Error('请选择当前收藏中要替换的条目。');
         }
         if (!editing && boardData.items.some((current) => current.id !== replace && (
@@ -277,7 +328,14 @@ export function createApp(board, draw) {
           saved.history = initial === '' ? [] : [{ at: new Date().toISOString(), score: Number(initial), note: '' }];
         }
         const targetId = editing ? item.id : replace;
-        const next = await save(targetId ? boardData.items.map((current) => current.id === targetId ? saved : current) : [...boardData.items, saved]);
+        let selections = boardData.albumSelections;
+        if (customSelection && !editing) {
+          const ids = visible.map((current) => current.id === targetId ? saved.id : current.id);
+          if (ids.length < limit && !ids.includes(saved.id)) ids.push(saved.id);
+          selections = { ...selections, [limit]: ids };
+        }
+        const items = targetId ? boardData.items.map((current) => current.id === targetId ? saved : current) : [...boardData.items, saved];
+        const next = await save(items, boardData.demo, selections);
         dialog.close();
         if (isWorks && !editing) events.get('select')?.(saved.id, saved);
         const stored = next.items.find((current) => current.id === saved.id);
@@ -297,6 +355,7 @@ export function createApp(board, draw) {
     'confirm-remove': (_, item) => removeItem(item), close: () => dialog.close(),
     data: showData, 'clear-demo': () => clearDemo(), 'confirm-clear': () => confirmClear(), export: exportData,
     'start-own': () => clearDemo(true), 'confirm-start-own': () => confirmClear(true),
+    'pick-albums': showAlbumPicker,
   };
 
   document.addEventListener('click', async (event) => {
@@ -335,7 +394,12 @@ export function createApp(board, draw) {
     }
   }
 
-  return { start, save, update, limit, get data() { return boardData; }, on: (action, handler) => events.set(action, handler) };
+  return {
+    start, save, update, limit, saveAlbumSelection, hasAlbumSelection,
+    get data() { return boardData; },
+    get visibleItems() { return itemsInView(); },
+    on: (action, handler) => events.set(action, handler),
+  };
 }
 
 export function bindRanking(app, node) {
@@ -346,15 +410,21 @@ export function bindRanking(app, node) {
 
   async function move(sourceId, targetId) {
     if (sourceId === targetId || sortPending) return;
-    const items = [...app.data.items];
-    const visible = items.slice(0, app.limit);
+    const visible = app.visibleItems;
     const from = visible.findIndex((item) => item.id === sourceId);
     const to = visible.findIndex((item) => item.id === targetId);
     if (from < 0 || to < 0) return;
-    items.splice(to, 0, ...items.splice(from, 1));
     sortPending = true;
     try {
-      await app.save(items);
+      if (app.hasAlbumSelection()) {
+        const ids = visible.map(({ id }) => id);
+        ids.splice(to, 0, ...ids.splice(from, 1));
+        await app.saveAlbumSelection(ids);
+      } else {
+        const items = [...app.data.items];
+        items.splice(to, 0, ...items.splice(from, 1));
+        await app.save(items);
+      }
       toast('已保存排名');
     } finally {
       sortPending = false;
@@ -368,7 +438,7 @@ export function bindRanking(app, node) {
   });
   for (const [action, offset] of [['raise', -1], ['lower', 1]]) {
     app.on(action, async (id) => {
-      const visible = app.data.items.slice(0, app.limit);
+      const visible = app.visibleItems;
       const index = visible.findIndex((item) => item.id === id);
       const target = visible[index + offset];
       if (index < 0 || !target) return;

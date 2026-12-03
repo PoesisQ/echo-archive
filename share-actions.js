@@ -1,8 +1,8 @@
-import { dialog, openDialog } from './app.js';
+import { dialog, openDialog } from './app.js?v=4';
 
 export function bindMusicShare(app, board) {
   app.on('share-music', () => {
-    const items = app.data.items.slice(0, app.limit);
+    const items = app.visibleItems;
     if (items.length) showShare({ board, limit: app.limit, items });
   });
 }
