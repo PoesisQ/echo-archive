@@ -1,0 +1,395 @@
+import { localServer } from './runtime.js';
+import { browserStore } from './browser-store.js';
+
+export const dialog = document.querySelector('#dialog');
+export const categories = ['动画', '电影', '书籍', '游戏', '音乐', '剧集', '其他'];
+
+const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => entities[character]);
+export const rank = (position) => String(position + 1).padStart(2, '0');
+
+function safeLink(value) {
+  try {
+    const parsed = new URL(value);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+export function art(item, extra = '', eager = false) {
+  const value = item?.image;
+  const cached = /^data:image\/(?:jpeg|png|webp|gif|avif);base64,[\w+/=]+$/.test(item?.imageData);
+  const bundled = /^\/media\/[\w.-]+$/.test(value);
+  const local = localServer && /^\/artwork\/[\w.-]+$/.test(value);
+  const image = cached ? item.imageData : bundled || local ? new URL(value.slice(1), import.meta.url).href : safeLink(value);
+  return `<span class="artwork ${extra}" aria-hidden="true">${image ? `<img alt="" src="${esc(image)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : ''}</span>`;
+}
+
+document.addEventListener('error', (event) => {
+  if (event.target.matches?.('.artwork img')) event.target.remove();
+}, true);
+
+export const meta = (...values) => values.filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('');
+export const year = (item) => item.date?.match(/^\d{4}/)?.[0] ?? item.date;
+export const scoreText = (value) => typeof value === 'number' ? value.toFixed(1) : '—';
+export const latestScore = (item) => item?.history?.at(-1)?.score;
+
+export function sourceLink(url, source = '原站') {
+  const address = safeLink(url);
+  return address ? `<a class="text-link" href="${esc(address)}" target="_blank" rel="noreferrer">在 ${esc(source || '原站')} 查看</a>` : '';
+}
+
+export function optionList(values, current = '') {
+  return values.map(([value, label]) => `<option value="${esc(value)}" ${value === current ? 'selected' : ''}>${esc(label)}</option>`).join('');
+}
+
+export function openDialog(title, content) {
+  dialog.innerHTML = `<div class="dialog-inner"><header class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="dialog-close" type="button" data-action="close" aria-label="关闭">×</button></header>${content}</div>`;
+  if (!dialog.open) dialog.showModal();
+}
+
+dialog.addEventListener('click', (event) => {
+  if (event.target === dialog) dialog.close();
+});
+
+let toastTimer;
+export function toast(message) {
+  const target = document.querySelector('#toast');
+  clearTimeout(toastTimer);
+  target.hidden = false;
+  target.textContent = message;
+  toastTimer = setTimeout(() => { target.hidden = true; }, 4200);
+}
+
+async function request(url, init) {
+  const response = await fetch(url, init);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message ?? '请求失败，请重试。');
+  return result;
+}
+
+function formError(form, error) {
+  const target = form.querySelector('.form-error');
+  target.textContent = error.message;
+  target.hidden = false;
+}
+
+function actionButton(text, action, id = '', classes = 'small') {
+  return `<button class="button ${classes}" type="button" data-action="${action}" data-id="${esc(id)}">${text}</button>`;
+}
+
+export function createApp(board, draw) {
+  const name = { albums: '专辑', artists: '音乐人', works: '作品' }[board];
+  const isWorks = board === 'works';
+  const api = `/api/boards/${board}`;
+  const loadSeed = () => request(new URL(`./data/${board}.json`, import.meta.url));
+  const storage = localServer ? {
+    read: () => request(api),
+    write: (input) => request(api, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
+    }),
+  } : browserStore(board, loadSeed);
+  let boardData;
+  let pending = false;
+  const events = new Map();
+
+  function update() {
+    if (boardData) draw(boardData);
+  }
+
+  async function save(items, demo = boardData.demo) {
+    if (pending) throw new Error('正在保存，请稍后再试。');
+    pending = true;
+    try {
+      boardData = await storage.write({ revision: boardData.revision, demo, items }, boardData);
+      update();
+      return boardData;
+    } finally {
+      pending = false;
+    }
+  }
+
+  function showData() {
+    const location = localServer
+      ? '榜单和评分保存在这台电脑的 data 文件夹。已缓存的图片也保存在其中。'
+      : '榜单、评分和已缓存的图片保存在当前浏览器。每位访客有自己的档案。清除此网站的浏览器数据时，可以先导出榜单。';
+    openDialog('本地档案', `<p class="dialog-copy">${location}</p>${boardData.demo ? '<p class="dialog-copy">此站内置一组示例。你可以逐条替换，也可以一次移除示例。已自行添加的条目会保留。</p>' : ''}<div class="dialog-actions">${boardData.demo ? actionButton('移除示例条目', 'clear-demo', '', 'danger left') : ''}${actionButton('导出榜单 JSON', 'export')}</div>`);
+  }
+
+  async function clearDemo() {
+    openDialog('移除示例条目', `<p class="dialog-copy">将移除预置的${name}和这些条目的编辑或评分记录。</p><div class="dialog-actions">${actionButton('取消', 'close')}${actionButton('移除示例', 'confirm-clear', '', 'primary')}</div>`);
+  }
+
+  async function confirmClear() {
+    const seed = await loadSeed();
+    const seededIds = new Set(seed.map((item) => item.id));
+    await save(boardData.items.filter((item) => !seededIds.has(item.id)), false);
+    dialog.close();
+    toast('已移除示例条目');
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(boardData, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `echo-${board}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function showDetail(item) {
+    openDialog(item.title, `<div class="dialog-detail">${art(item, isWorks ? 'poster' : '', true)}<div>
+      ${item.subtitle ? `<p class="detail-subtitle">${esc(item.subtitle)}</p>` : ''}
+      <p class="detail-tags">${meta(item.creator, item.category, item.date, item.genre)}</p>
+      ${item.description ? `<p class="dialog-copy">${esc(item.description)}</p>` : ''}
+      ${item.note ? `<p class="dialog-copy">${esc(item.note)}</p>` : ''}
+      <p>${sourceLink(item.url, item.source)}</p>
+      ${item.imageSource && item.imageSource !== item.source ? `<p class="dialog-copy">图片来源 ${esc(item.imageSource)}</p>` : ''}
+    </div></div><div class="dialog-actions">${actionButton('移除', 'remove', item.id, 'danger left')}${actionButton('编辑资料', 'edit', item.id)}</div>`);
+  }
+
+  function confirmRemove(item) {
+    openDialog('移除条目', `<p class="dialog-copy">从档案中移除《${esc(item.title)}》${isWorks ? '及其评分记录' : ''}？</p><div class="dialog-actions">${actionButton('取消', 'detail', item.id)}${actionButton('确认移除', 'confirm-remove', item.id, 'primary')}</div>`);
+  }
+
+  async function removeItem(item) {
+    await save(boardData.items.filter((current) => current.id !== item.id));
+    dialog.close();
+    toast('已移除条目');
+  }
+
+  function showSearch() {
+    const sources = [['all', '所有来源'], ['netease', '网易云音乐'], ['apple', 'Apple Music'], ['musicbrainz', 'MusicBrainz'], ['qq', 'QQ 音乐'], ['rym', 'Rate Your Music']];
+    openDialog(`添加${name}`, `
+      <div class="source-tabs"><button class="button small" type="button" aria-pressed="true">搜索${name}</button>${actionButton('手动录入', 'manual')}</div>
+      <form class="search-form"><label class="field">关键词或链接<input name="query" type="search" placeholder="${isWorks ? '例如 玲音 或 bgm.tv/subject/2582' : `搜索${name}名称或粘贴原站链接`}" required maxlength="300" autofocus></label>
+      <label class="field">${isWorks ? '类型' : '来源'}<select name="filter">${optionList(isWorks ? [['', '全部类型'], ...categories.filter((value) => value !== '其他').map((value) => [value, value])] : sources)}</select></label>
+      <button class="button primary" type="submit">搜索</button></form>
+      <div class="search-status" role="status"></div><ul class="search-results"></ul>`);
+    const form = dialog.querySelector('form');
+    const status = dialog.querySelector('.search-status');
+    const list = dialog.querySelector('.search-results');
+    const submit = form.querySelector('button');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const fields = new FormData(form);
+      const params = new URLSearchParams({ q: fields.get('query'), [isWorks ? 'category' : 'source']: fields.get('filter') });
+      submit.disabled = true;
+      status.textContent = '正在查询来源…';
+      list.innerHTML = '';
+      try {
+        let result;
+        if (localServer) {
+          result = await request(`/api/search/${board}?${params}`);
+        } else if (isWorks) {
+          const { searchBangumi } = await import('./bangumi.js');
+          result = await searchBangumi({ query: fields.get('query'), category: fields.get('filter') });
+        } else {
+          const { searchMusicBrowser } = await import('./music-browser.js');
+          result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query: fields.get('query'), source: fields.get('filter') });
+        }
+        if (!form.isConnected) return;
+        const results = result.results ?? [];
+        status.innerHTML = `${esc(result.warning || (results.length ? `找到 ${results.length} 条结果` : '没有匹配的条目。可以尝试其他名称或手动录入。'))} ${sourceLink(result.sourceUrl, '原站')}`;
+        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small></span><span class="result-source">${esc(item.source)}</span></button></li>`).join('');
+        for (const button of list.querySelectorAll('[data-result]')) {
+          button.addEventListener('click', () => showEditor(results[Number(button.dataset.result)]));
+        }
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+    form.elements.query.focus();
+  }
+
+  function showEditor(item = {}, editing = false) {
+    const filled = boardData.items.length >= 10 && !isWorks && !editing;
+    const field = (key, label, options = '') => `<label class="field">${label}<input name="${key}" value="${esc(item[key])}" ${options}></label>`;
+    const dateLabel = board === 'artists' ? '出道或成立年份' : '发行或上映日期';
+    openDialog(`${editing ? '编辑' : '录入'}${name}`, `<form class="entry-form">
+      <div class="form-grid">
+      ${field('title', `${name}名称`, 'required maxlength="300" autofocus')}${field('subtitle', '译名或别名', 'maxlength="300"')}
+      ${field('creator', board === 'artists' ? '地区或成员' : '创作者', 'maxlength="300"')}${field('genre', '流派或标签', 'maxlength="300"')}
+      ${field('date', dateLabel, 'placeholder="例如 2020-12-02" maxlength="300"')}
+      ${isWorks ? `<label class="field">类型<select name="category">${optionList(categories.map((value) => [value, value]), item.category || '其他')}</select></label>` : field('source', '资料来源', 'maxlength="300"')}
+      ${isWorks ? field('source', '资料来源', 'maxlength="300"') : ''}${field('url', '来源链接', 'type="url"')}
+      ${field('image', board === 'artists' ? '照片链接' : '封面链接', 'placeholder="https://…"')}
+      <label class="field">或选择本地图片<input name="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
+      ${isWorks ? `<label class="field full">作品简介<textarea name="description" maxlength="3000">${esc(item.description)}</textarea></label>` : ''}
+      <label class="field full">我的笔记<textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
+      ${isWorks && !editing ? '<label class="field">初始推荐指数（可稍后打分）<input name="initialScore" type="number" min="0" max="10" step="0.1" placeholder="0–10"></label>' : ''}
+      ${filled ? `<label class="field full">榜单已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的名次'], ...boardData.items.map((current, index) => [current.id, `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
+      </div><p class="form-error" role="alert" hidden></p><div class="dialog-actions">${actionButton(editing ? '取消' : '返回搜索', editing ? 'detail' : 'add', item.id)}<button class="button primary" type="submit">${editing ? '保存修改' : '加入档案'}</button></div>
+      </form>`);
+    const form = dialog.querySelector('form');
+    form.elements.title.focus();
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = form.querySelector('button[type=submit]');
+      submit.disabled = true;
+      try {
+        const data = new FormData(form);
+        const saved = { ...item, id: editing ? item.id : crypto.randomUUID() };
+        for (const key of ['title', 'subtitle', 'creator', 'genre', 'date', 'source', 'url', 'image', 'category', 'description', 'note']) {
+          if (data.has(key)) saved[key] = data.get(key).trim();
+        }
+        if (!saved.title) throw new Error('请填写名称。');
+        const file = data.get('imageFile');
+        if (file.size) {
+          if (file.size > 10 * 1024 * 1024) throw new Error('图片大小需要在 10 MB 以内。');
+          saved.imageUpload = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('无法读取图片。'));
+            reader.readAsDataURL(file);
+          });
+        }
+        const replace = data.get('replace');
+        if (!editing && boardData.items.some((current) => current.id !== replace && (
+          current.title.toLowerCase() === saved.title.toLowerCase() && (current.creator || '') === (saved.creator || '') ||
+          saved.externalId && current.externalId === saved.externalId && current.source === saved.source
+        ))) throw new Error('这条记录已在档案中。');
+        if (isWorks && !editing) {
+          const initial = data.get('initialScore');
+          saved.history = initial === '' ? [] : [{ at: new Date().toISOString(), score: Number(initial), note: '' }];
+        }
+        const targetId = editing ? item.id : replace;
+        const next = await save(targetId ? boardData.items.map((current) => current.id === targetId ? saved : current) : [...boardData.items, saved]);
+        dialog.close();
+        if (isWorks && !editing) events.get('select')?.(saved.id, saved);
+        const stored = next.items.find((current) => current.id === saved.id);
+        const message = editing ? '已保存修改' : '已加入档案';
+        toast(stored?.image?.startsWith('http') && !stored.imageData ? `${message}。图片仍使用原站链接，可编辑并上传本地图片。` : message);
+      } catch (error) {
+        formError(form, error);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  const actions = {
+    add: showSearch, manual: () => showEditor(), detail: (_, item) => showDetail(item),
+    edit: (_, item) => showEditor(item, true), remove: (_, item) => confirmRemove(item),
+    'confirm-remove': (_, item) => removeItem(item), close: () => dialog.close(),
+    data: showData, 'clear-demo': clearDemo, 'confirm-clear': confirmClear, export: exportData,
+  };
+
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-action]');
+    if (!button || !boardData) return;
+    const { action, id } = button.dataset;
+    const handler = events.get(action) ?? actions[action];
+    const item = boardData.items.find((entry) => entry.id === id);
+    if (!handler || id && !item) return;
+    try {
+      await handler(id, item, button);
+    } catch (error) {
+      if (dialog.open) {
+        let message = dialog.querySelector('.form-error');
+        if (!message) {
+          message = document.createElement('p');
+          message.className = 'form-error';
+          message.setAttribute('role', 'alert');
+          dialog.querySelector('.dialog-inner').append(message);
+        }
+        message.textContent = error.message;
+        message.hidden = false;
+      } else {
+        toast(error.message);
+      }
+    }
+  });
+
+  async function start() {
+    try {
+      boardData = await storage.read();
+      update();
+    } catch (error) {
+      const target = document.querySelector('#ranking, #works-content');
+      if (target) target.innerHTML = `<p class="empty" role="alert">${esc(error.message)}</p>`;
+    }
+  }
+
+  return { start, save, update, get data() { return boardData; }, on: (action, handler) => events.set(action, handler) };
+}
+
+export function bindRanking(app, node) {
+  const manageButton = document.querySelector('#manage-button');
+  let managing = false;
+  let dragged = '';
+  let sortPending = false;
+
+  async function move(sourceId, targetId) {
+    if (sourceId === targetId || sortPending) return;
+    const items = [...app.data.items];
+    const from = items.findIndex((item) => item.id === sourceId);
+    const to = items.findIndex((item) => item.id === targetId);
+    if (from < 0 || to < 0) return;
+    items.splice(to, 0, ...items.splice(from, 1));
+    sortPending = true;
+    try {
+      await app.save(items);
+      toast('已保存排名');
+    } finally {
+      sortPending = false;
+    }
+  }
+
+  app.on('manage', () => {
+    managing = !managing;
+    app.update();
+    if (managing) document.querySelector('#directory').scrollIntoView({ block: 'start' });
+  });
+  for (const [action, offset] of [['raise', -1], ['lower', 1]]) {
+    app.on(action, async (id) => {
+      const index = app.data.items.findIndex((item) => item.id === id);
+      await move(id, app.data.items[index + offset]?.id);
+      const buttons = [...node.querySelectorAll(`[data-action="${action}"]`)];
+      const next = buttons.find((button) => button.dataset.id === id && !button.disabled) ?? node.querySelector('[data-action="edit"]');
+      next?.focus({ preventScroll: true });
+    });
+  }
+
+  node.addEventListener('dragstart', (event) => {
+    const row = event.target.closest('.manage-row');
+    if (!row) return;
+    dragged = row.dataset.row;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', dragged);
+    row.classList.add('dragging');
+  });
+  node.addEventListener('dragover', (event) => {
+    const row = event.target.closest('.manage-row');
+    if (!row || !dragged) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    node.querySelector('.drag-target')?.classList.remove('drag-target');
+    row.classList.add('drag-target');
+  });
+  function resetDrag() {
+    node.querySelector('.drag-target')?.classList.remove('drag-target');
+    node.querySelector('.dragging')?.classList.remove('dragging');
+    dragged = '';
+  }
+  node.addEventListener('dragend', resetDrag);
+  node.addEventListener('drop', async (event) => {
+    const row = event.target.closest('.manage-row');
+    if (!row || !dragged) return;
+    event.preventDefault();
+    try { await move(dragged, row.dataset.row); } catch (error) { toast(error.message); } finally { resetDrag(); }
+  });
+
+  return (items) => {
+    manageButton.textContent = managing ? '完成排序' : '编辑排序';
+    manageButton.setAttribute('aria-pressed', String(managing));
+    manageButton.hidden = items.length === 0;
+    if (!managing || items.length === 0) return false;
+    node.innerHTML = `<p class="manage-hint">拖动条目，或用上移和下移按钮调整名次。</p><ol class="manage-list">${items.map((item, index) => `<li class="manage-row" data-row="${esc(item.id)}" draggable="true"><strong>${rank(index)}</strong>${art(item)}<div class="manage-name">${esc(item.title)}<small>${esc(item.creator || item.genre)}</small></div><div class="manage-actions"><button class="button small" data-action="raise" data-id="${esc(item.id)}" aria-label="上移 ${esc(item.title)}" ${index === 0 ? 'disabled' : ''}>↑</button><button class="button small" data-action="lower" data-id="${esc(item.id)}" aria-label="下移 ${esc(item.title)}" ${index === items.length - 1 ? 'disabled' : ''}>↓</button>${actionButton('编辑', 'edit', item.id)}</div></li>`).join('')}</ol>`;
+    return true;
+  };
+}

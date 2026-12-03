@@ -1,0 +1,114 @@
+[
+  {
+    "id": "album-windswept-adan",
+    "title": "アダンの風",
+    "creator": "青葉市子",
+    "genre": "Chamber Folk",
+    "date": "2020-12-02",
+    "image": "/media/album-windswept-adan.jpg",
+    "source": "Bandcamp",
+    "url": "https://ichikoaoba.bandcamp.com/album/windswept-adan",
+    "externalId": "a2741010406",
+    "subtitle": "Windswept Adan",
+    "note": "像潜入一片蓝绿色的海。弦乐浮上来时，时间好像也放慢了。"
+  },
+  {
+    "id": "album-in-rainbows",
+    "title": "In Rainbows",
+    "creator": "Radiohead",
+    "genre": "Art Rock",
+    "date": "2007-10-10",
+    "image": "/media/album-in-rainbows.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/in-rainbows/1109714933",
+    "externalId": "1109714933"
+  },
+  {
+    "id": "album-modal-soul",
+    "title": "Modal Soul",
+    "creator": "Nujabes",
+    "genre": "Jazz Rap",
+    "date": "2005-11-11",
+    "image": "/media/album-modal-soul.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/modal-soul/1078914477",
+    "externalId": "1078914477"
+  },
+  {
+    "id": "album-titanic-rising",
+    "title": "Titanic Rising",
+    "creator": "Weyes Blood",
+    "genre": "Baroque Pop",
+    "date": "2019-04-05",
+    "image": "/media/album-titanic-rising.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/titanic-rising/1450550344",
+    "externalId": "1450550344"
+  },
+  {
+    "id": "album-loveless",
+    "title": "Loveless",
+    "creator": "my bloody valentine",
+    "genre": "Shoegaze",
+    "date": "1991-11-04",
+    "image": "/media/album-loveless.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/loveless/1556921230",
+    "externalId": "1556921230"
+  },
+  {
+    "id": "album-vespertine",
+    "title": "Vespertine",
+    "creator": "Björk",
+    "genre": "Art Pop",
+    "date": "2001-08-27",
+    "image": "/media/album-vespertine.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/vespertine/20920260",
+    "externalId": "20920260"
+  },
+  {
+    "id": "album-bloom",
+    "title": "Bloom",
+    "creator": "Beach House",
+    "genre": "Dream Pop",
+    "date": "2012-05-15",
+    "image": "/media/album-bloom.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/bloom/509665145",
+    "externalId": "509665145"
+  },
+  {
+    "id": "album-heaven-or-las-vegas",
+    "title": "Heaven or Las Vegas",
+    "creator": "Cocteau Twins",
+    "genre": "Dream Pop",
+    "date": "1990-09-17",
+    "image": "/media/album-heaven-or-las-vegas.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/heaven-or-las-vegas/258198881",
+    "externalId": "258198881"
+  },
+  {
+    "id": "album-blue",
+    "title": "Blue",
+    "creator": "Joni Mitchell",
+    "genre": "Singer-Songwriter",
+    "date": "1971-06-22",
+    "image": "/media/album-blue.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/blue/1492263092",
+    "externalId": "1492263092"
+  },
+  {
+    "id": "album-luminescent-creatures",
+    "title": "Luminescent Creatures",
+    "creator": "青葉市子",
+    "genre": "Chamber Folk",
+    "date": "2025-02-28",
+    "image": "/media/album-luminescent-creatures.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/album/luminescent-creatures/1777069509",
+    "externalId": "1777069509"
+  }
+]
