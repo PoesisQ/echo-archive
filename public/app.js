@@ -90,6 +90,7 @@ export function createApp(board, draw) {
   const limit = isWorks ? null : musicLimit();
   const unranked = document.body.classList.contains('poster-page');
   const startOwnButton = document.querySelector('#start-own');
+  const shareButton = document.querySelector('#share-music');
   const api = `/api/boards/${board}`;
   const loadSeed = () => request(new URL(`./data/${board}.json`, import.meta.url));
   const storage = localServer ? {
@@ -105,6 +106,7 @@ export function createApp(board, draw) {
   function update() {
     if (!boardData) return;
     if (startOwnButton) startOwnButton.hidden = !boardData.demo;
+    if (shareButton) shareButton.hidden = boardData.items.length === 0;
     draw(isWorks ? boardData : { ...boardData, items: boardData.items.slice(0, limit) });
   }
 
