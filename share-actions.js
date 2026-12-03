@@ -7,6 +7,20 @@ export function bindMusicShare(app, board) {
   });
 }
 
+function displayedCovers() {
+  const images = new Map();
+  for (const image of document.querySelectorAll('#ranking .artwork img')) {
+    const card = image.closest('[data-id], [data-row]');
+    const id = card?.dataset.id || card?.dataset.row;
+    if (id) images.set(id, image);
+  }
+  const featured = document.querySelector('#featured');
+  const featuredId = featured?.querySelector('[data-action=detail]')?.dataset.id;
+  const image = featured?.querySelector('.artwork img');
+  if (featuredId && image?.complete && image.naturalWidth) images.set(featuredId, image);
+  return images;
+}
+
 function showShare(collection) {
   const onlyLocalCover = collection.items.some((item) => {
     const address = item.remoteImage || item.image || '';
@@ -50,6 +64,7 @@ function showShare(collection) {
   let change = 0;
   let posterUrl;
   let posterFile;
+  let generation;
 
   const current = (version) => panel.isConnected && dialog.open && change === version;
   const parameters = () => ({ ...collection, name: name.value.trim() });
@@ -70,14 +85,19 @@ function showShare(collection) {
     download.removeAttribute('href');
   }
 
+  function cancelPoster() {
+    generation?.abort();
+    clearPoster();
+  }
+
   name.addEventListener('input', () => {
     change += 1;
     linkBox.hidden = true;
-    clearPoster();
+    cancelPoster();
     showStatus('');
   });
   linkField.addEventListener('click', () => linkField.select());
-  dialog.addEventListener('close', clearPoster, { once: true });
+  dialog.addEventListener('close', cancelPoster, { once: true });
 
   copy.addEventListener('click', async () => {
     const version = change;
@@ -110,11 +130,14 @@ function showShare(collection) {
   generate.addEventListener('click', async () => {
     const version = change;
     const snapshot = parameters();
+    const covers = displayedCovers();
+    const controller = new AbortController();
+    generation = controller;
     generate.disabled = true;
-    showStatus('正在生成分享图…');
+    showStatus('正在读取封面并生成分享图…');
     try {
       const { createSharePoster } = await import('./share-poster.js');
-      const blob = await createSharePoster(snapshot);
+      const { blob, missingCovers } = await createSharePoster(snapshot, covers, controller.signal);
       if (!current(version)) return;
       clearPoster();
       posterUrl = URL.createObjectURL(blob);
@@ -124,10 +147,13 @@ function showShare(collection) {
       download.download = filename;
       shareNative.hidden = !(navigator.share && navigator.canShare?.({ files: [posterFile] }));
       preview.hidden = false;
-      showStatus('分享图已生成。');
+      showStatus(missingCovers
+        ? `分享图已生成。有 ${missingCovers} 张封面暂时无法导出，可重试或在对应条目里上传本地图片。`
+        : '分享图已生成。');
     } catch (error) {
       if (current(version)) showStatus(error.message || '分享图生成失败，请重试。', true);
     } finally {
+      generation = undefined;
       generate.disabled = false;
     }
   });

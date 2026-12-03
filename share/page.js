@@ -1,16 +1,15 @@
 import { readShareFragment } from '../share-codec.js';
 
 const title = document.querySelector('#collection-title');
-const kind = document.querySelector('#share-kind');
-const count = document.querySelector('#share-count');
+const siteName = document.title;
 const status = document.querySelector('#share-status');
 const gallery = document.querySelector('#share-gallery');
 const list = document.querySelector('#share-items');
 const create = document.querySelector('#create-collection');
 
 const boardLabels = {
-  albums: { name: '专辑', measure: '张' },
-  artists: { name: '音乐人', measure: '位' },
+  albums: '专辑',
+  artists: '音乐人',
 };
 const bundledCover = /^\/media\/[\w.-]+\.(?:jpe?g|png|webp|gif|avif)$/i;
 
@@ -68,15 +67,13 @@ function showCard(item, index) {
 function setCreateLink(board, limit) {
   create.href = `../b/${board}/?limit=${limit}`;
   create.textContent = `做我的 Top ${limit}`;
-  create.setAttribute('aria-label', `创建我的 Top ${limit} ${boardLabels[board].name}收藏`);
+  create.setAttribute('aria-label', `创建我的 Top ${limit} ${boardLabels[board]}收藏`);
 }
 
 async function showCollection() {
   const fragment = window.location.hash;
   title.textContent = '音乐收藏';
-  document.title = '音乐收藏';
-  kind.hidden = true;
-  count.hidden = true;
+  document.title = siteName;
   gallery.hidden = true;
   list.replaceChildren();
   status.hidden = false;
@@ -99,13 +96,8 @@ async function showCollection() {
   if (window.location.hash !== fragment) return;
 
   const { board, limit, name, items } = collection;
-  const label = boardLabels[board];
-  title.textContent = name || `${label.name}收藏`;
-  document.title = `${title.textContent} · 音乐收藏`;
-  kind.textContent = `${label.name}收藏 · Top ${limit}`;
-  kind.hidden = false;
-  count.textContent = `${items.length} ${label.measure}${label.name}`;
-  count.hidden = false;
+  title.textContent = name || `${boardLabels[board]}收藏`;
+  document.title = title.textContent === siteName ? siteName : `${title.textContent} · ${siteName}`;
   setCreateLink(board, limit);
   if (!items.length) {
     status.textContent = '这份收藏还没有条目。';
