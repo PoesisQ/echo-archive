@@ -156,14 +156,21 @@
   pointer-events: none;
 }
 
-.album-picker-trace path { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.album-picker-trace path {
+  /* Measure the dash and the outline in the same SVG coordinates at every tile size. */
+  vector-effect: none;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+}
 
 .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace {
   animation: album-picker-settle var(--trace-settle) ease-out var(--trace-settle-delay) both;
 }
 
 .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace path {
-  animation: album-picker-perimeter var(--trace-draw) linear forwards;
+  animation:
+    album-picker-perimeter var(--trace-draw) linear forwards,
+    album-picker-closed-ring var(--trace-draw) step-end forwards;
 }
 
 .album-picker-tile[aria-pressed='true'][data-tracing]::after {
@@ -208,6 +215,7 @@
 .album-picker-actions { display: flex; justify-content: end; gap: 8px; }
 
 @keyframes album-picker-perimeter { to { stroke-dashoffset: 0; } }
+@keyframes album-picker-closed-ring { to { stroke-dasharray: none; } }
 
 @keyframes album-picker-settle {
   from { opacity: 1; transform: scale(1); }
