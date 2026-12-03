@@ -1,6 +1,8 @@
-# 回声档案 · Echo Archive
+# 音乐 Top 10 与作品指数
 
-公开版可以直接分享 [回声档案](https://poesisq.github.io/echo-archive/)，访问者无需安装。三个站点分别是 [专辑 Top 10](https://poesisq.github.io/echo-archive/albums/)、[音乐人 Top 10](https://poesisq.github.io/echo-archive/artists/) 和 [作品推荐指数](https://poesisq.github.io/echo-archive/works/)。每个浏览器使用自己的档案，榜单和评分不会上传到 GitHub。
+公开音乐站默认打开 [专辑海报版 B](https://poesisq.github.io/echo-archive/b/albums/)。音乐人也有 [海报版 B](https://poesisq.github.io/echo-archive/b/artists/)，原目录版分别位于 [专辑 A](https://poesisq.github.io/echo-archive/albums/) 和 [音乐人 A](https://poesisq.github.io/echo-archive/artists/)。同一浏览器中的 A、B 共用收藏。海报版等宽展示、没有名次，可以横滑、拖动或用方向键浏览。点击海报展开同色双卡详情，可以用 Esc 或点击外部关闭。
+
+[作品指数](https://poesisq.github.io/recommendation-index/) 由独立 GitHub Pages 项目发布。曾用公开音乐站旧入口保存过作品的访客，在同一浏览器首次访问新站时会复制旧档案。收藏和评分保存在各自浏览器里。
 
 ## 本地运行
 
@@ -8,13 +10,13 @@
 
 | 站点 | 本地地址 | 功能 |
 | --- | --- | --- |
-| 专辑 Top 10 | [打开专辑榜单](http://127.0.0.1:4173/albums/) | 搜索并保存专辑、创作者、流派、日期、高清封面和笔记。支持拖动及键盘按钮调整顺序。 |
-| 音乐人 Top 10 | [打开音乐人榜](http://127.0.0.1:4173/artists/) | 搜索并保存音乐人或乐队、地区、流派、照片和笔记。可切换人物画像、编辑榜单。 |
+| 专辑 Top 10 | [海报版](http://127.0.0.1:4173/b/albums/) · [目录版](http://127.0.0.1:4173/albums/) | 搜索并保存专辑、创作者、流派、日期、封面和笔记。 |
+| 音乐人 Top 10 | [海报版](http://127.0.0.1:4173/b/artists/) · [目录版](http://127.0.0.1:4173/artists/) | 搜索并保存音乐人或乐队、地区、流派、照片和笔记。 |
 | 作品推荐指数 | [打开作品指数](http://127.0.0.1:4173/works/) | 搜索作品、记录 0–10 分和评分理由、查看历史与日 K 线。按当前评分自动进入梯队，两部作品可交换评分并保留历史。 |
 
 ## 本地存取
 
-每个站点有独立的示例数据。打开「本地档案」可以移除示例条目或导出当前榜单 JSON。公开版使用浏览器的 IndexedDB 保存档案。清除该站点的浏览器数据会清除档案，清除前可导出 JSON。
+每个站点有独立的示例数据。音乐页上的「从空收藏开始」会一次移除示例，然后打开添加窗口。已自行添加的条目会保留。「本地档案」可导出 JSON，公开版使用 IndexedDB 保存档案。
 
 本地服务版首次修改会在项目下创建 `data` 文件夹，其中有各站点的 JSON 和 `artwork` 图片缓存。整体备份或迁移时，复制整个 `data` 文件夹到另一份项目。服务只监听本机地址，两台电脑各自保存。可以用环境变量 `PORT` 调整服务端口，或用 `ECHO_DATA_DIR` 指定数据目录。
 
@@ -22,7 +24,7 @@
 
 ## 资料来源
 
-- 公开版可查询 Apple Music、MusicBrainz 和 Bangumi。网易云音乐、QQ 音乐和 Rate Your Music 提供原站入口，查询时可选用其他目录的候选结果，也可以手动录入。
+- 公开音乐站可选 TheAudioDB、MusicBrainz、Apple Music 和 Audius。用「所有来源」时会汇总唱片条目并列出匹配来源。网易云音乐、QQ 音乐和 Rate Your Music 提供原站入口，可用其他目录的候选结果补充或手动录入。
 - 本地服务版也支持网易云音乐关键词和公开详情链接。部分网易云详情页会触发验证。
 - 作品支持 Bangumi 关键词、条目 ID 和条目链接。官方接口访问失败时可使用 AniBT 的公共镜像，条目的来源链接仍指向 Bangumi。有大图时会优先使用大图。
 - 示例音乐图片来自对应的 Bandcamp 或 Apple Music 页面，示例作品封面来自 Bangumi。每个条目都有原站链接。
@@ -33,9 +35,11 @@
 
 S 为 9–10，A 为 8 至低于 9，B 为 7 至低于 8，C 为 5 至低于 7，D 为 0 至低于 5。未评分作品单独显示。
 
-## 发布更新
+## 海报颜色与发布更新
 
-GitHub Pages 从 `gh-pages` 分支根目录发布。提交源码到 `main` 后，可用 `git subtree push --prefix=public origin gh-pages` 发布 `public` 目录。公开分支包含网站资源和示例数据。
+从封面或头像采样，在 OKLab 色彩空间内比较色相覆盖率和色度。低彩度图片用明度分布确定灰阶，文字颜色按对比度选择。图片源限制跨域像素读取时，海报保留中性底色，本地上传的图片可以参与取色。
+
+音乐项目从 `gh-pages` 分支根目录发布。提交源码到 `main` 后，可用 `git subtree push --prefix=public origin gh-pages` 发布 `public` 目录。要更新作品站，将 [作品指数发布仓库](https://github.com/PoesisQ/recommendation-index) 克隆到独立目录，在本项目运行 `node scripts/stage-works.mjs <发布仓库目录>`，然后在发布仓库提交并推送 `gh-pages`。
 
 ## 视觉参考
 

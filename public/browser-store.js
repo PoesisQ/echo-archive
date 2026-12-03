@@ -1,6 +1,7 @@
 const maxArtwork = 10 * 1024 * 1024;
 const formats = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
-const databaseName = `Echo Archive ${new URL('.', import.meta.url).pathname}`;
+const storagePath = new URL('.', import.meta.url).pathname;
+const databaseName = `Echo Archive ${storagePath}`;
 let connection;
 
 function database() {
@@ -21,6 +22,53 @@ function database() {
     throw error;
   });
   return connection;
+}
+
+function readBoard(db, board) {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('boards').objectStore('boards').get(board);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function openLegacyWorksDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('Echo Archive /echo-archive/');
+    let missing = false;
+    request.onupgradeneeded = () => {
+      missing = true;
+      request.transaction.abort();
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => missing ? resolve(undefined) : reject(request.error);
+  });
+}
+
+async function migrateWorks(db) {
+  const legacyDb = await openLegacyWorksDatabase();
+  if (!legacyDb) return undefined;
+  let legacy;
+  try {
+    if (legacyDb.objectStoreNames.contains('boards')) legacy = await readBoard(legacyDb, 'works');
+  } finally {
+    legacyDb.close();
+  }
+  if (!legacy) return undefined;
+
+  // Keep the original record. An existing destination always takes precedence.
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('boards', 'readwrite');
+    const records = transaction.objectStore('boards');
+    const request = records.get('works');
+    let selected;
+    request.onsuccess = () => {
+      selected = request.result ?? legacy;
+      if (!request.result) records.put(legacy, 'works');
+    };
+    transaction.oncomplete = () => resolve(selected);
+    transaction.onabort = () => reject(transaction.error);
+  });
 }
 
 function asDataUrl(blob) {
@@ -64,12 +112,12 @@ export function browserStore(board, loadSeed) {
   async function read() {
     try {
       const db = await database();
-      const saved = await new Promise((resolve, reject) => {
-        const request = db.transaction('boards').objectStore('boards').get(board);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
+      const saved = await readBoard(db, board);
       if (saved) return saved;
+      if (board === 'works' && storagePath === '/recommendation-index/') {
+        const migrated = await migrateWorks(db);
+        if (migrated) return migrated;
+      }
     } catch {
       // The bundled demo remains readable even when browser storage is disabled.
     }

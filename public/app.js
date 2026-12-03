@@ -82,6 +82,8 @@ function actionButton(text, action, id = '', classes = 'small') {
 export function createApp(board, draw) {
   const name = { albums: '专辑', artists: '音乐人', works: '作品' }[board];
   const isWorks = board === 'works';
+  const unranked = document.body.classList.contains('poster-page');
+  const startOwnButton = document.querySelector('#start-own');
   const api = `/api/boards/${board}`;
   const loadSeed = () => request(new URL(`./data/${board}.json`, import.meta.url));
   const storage = localServer ? {
@@ -95,7 +97,9 @@ export function createApp(board, draw) {
   const events = new Map();
 
   function update() {
-    if (boardData) draw(boardData);
+    if (!boardData) return;
+    if (startOwnButton) startOwnButton.hidden = !boardData.demo;
+    draw(boardData);
   }
 
   async function save(items, demo = boardData.demo) {
@@ -114,18 +118,21 @@ export function createApp(board, draw) {
     const location = localServer
       ? '榜单和评分保存在这台电脑的 data 文件夹。已缓存的图片也保存在其中。'
       : '榜单、评分和已缓存的图片保存在当前浏览器。每位访客有自己的档案。清除此网站的浏览器数据时，可以先导出榜单。';
-    openDialog('本地档案', `<p class="dialog-copy">${location}</p>${boardData.demo ? '<p class="dialog-copy">此站内置一组示例。你可以逐条替换，也可以一次移除示例。已自行添加的条目会保留。</p>' : ''}<div class="dialog-actions">${boardData.demo ? actionButton('移除示例条目', 'clear-demo', '', 'danger left') : ''}${actionButton('导出榜单 JSON', 'export')}</div>`);
+    openDialog('本地档案', `<p class="dialog-copy">${location}</p>${boardData.demo ? '<p class="dialog-copy">可以一次移除全部示例。已自行添加的条目会保留。</p>' : ''}<div class="dialog-actions">${boardData.demo ? actionButton('移除示例条目', 'clear-demo', '', 'danger left') : ''}${actionButton('导出档案 JSON', 'export')}</div>`);
   }
 
-  async function clearDemo() {
-    openDialog('移除示例条目', `<p class="dialog-copy">将移除预置的${name}和这些条目的编辑或评分记录。</p><div class="dialog-actions">${actionButton('取消', 'close')}${actionButton('移除示例', 'confirm-clear', '', 'primary')}</div>`);
+  function clearDemo(continueToSearch = false) {
+    const title = continueToSearch ? '开始自己的收藏' : '移除示例条目';
+    const notes = isWorks ? '这些条目的评分记录也会移除。' : '';
+    openDialog(title, `<p class="dialog-copy">一次移除所有示例${name}，保留你自行添加的条目。${notes}</p><div class="dialog-actions">${actionButton('取消', 'close')}${actionButton(continueToSearch ? '移除示例并添加' : '移除示例', continueToSearch ? 'confirm-start-own' : 'confirm-clear', '', 'primary')}</div>`);
   }
 
-  async function confirmClear() {
+  async function confirmClear(continueToSearch = false) {
     const seed = await loadSeed();
     const seededIds = new Set(seed.map((item) => item.id));
     await save(boardData.items.filter((item) => !seededIds.has(item.id)), false);
-    dialog.close();
+    if (continueToSearch) showSearch();
+    else dialog.close();
     toast('已移除示例条目');
   }
 
@@ -145,6 +152,7 @@ export function createApp(board, draw) {
       ${item.description ? `<p class="dialog-copy">${esc(item.description)}</p>` : ''}
       ${item.note ? `<p class="dialog-copy">${esc(item.note)}</p>` : ''}
       <p>${sourceLink(item.url, item.source)}</p>
+      ${item.relatedSources?.length ? `<div class="related-sources">${item.relatedSources.map((entry) => sourceLink(entry.url, entry.source)).join('')}</div>` : ''}
       ${item.imageSource && item.imageSource !== item.source ? `<p class="dialog-copy">图片来源 ${esc(item.imageSource)}</p>` : ''}
     </div></div><div class="dialog-actions">${actionButton('移除', 'remove', item.id, 'danger left')}${actionButton('编辑资料', 'edit', item.id)}</div>`);
   }
@@ -160,9 +168,9 @@ export function createApp(board, draw) {
   }
 
   function showSearch() {
-    const sources = [['all', '所有来源'], ['netease', '网易云音乐'], ['apple', 'Apple Music'], ['musicbrainz', 'MusicBrainz'], ['qq', 'QQ 音乐'], ['rym', 'Rate Your Music']];
+    const sources = [['all', '所有来源'], ['musicbrainz', 'MusicBrainz'], ['audiodb', 'TheAudioDB'], ['audius', 'Audius'], ['apple', 'Apple Music'], ['netease', '网易云音乐'], ['qq', 'QQ 音乐'], ['rym', 'Rate Your Music']];
     openDialog(`添加${name}`, `
-      <div class="source-tabs"><button class="button small" type="button" aria-pressed="true">搜索${name}</button>${actionButton('手动录入', 'manual')}</div>
+      <div class="source-tabs"><button class="button small" type="button" aria-pressed="true">搜索${name}</button>${actionButton('手动录入', 'manual')}${boardData.demo && !isWorks ? actionButton('从空收藏开始', 'start-own') : ''}</div>
       <form class="search-form"><label class="field">关键词或链接<input name="query" type="search" placeholder="${isWorks ? '例如 玲音 或 bgm.tv/subject/2582' : `搜索${name}名称或粘贴原站链接`}" required maxlength="300" autofocus></label>
       <label class="field">${isWorks ? '类型' : '来源'}<select name="filter">${optionList(isWorks ? [['', '全部类型'], ...categories.filter((value) => value !== '其他').map((value) => [value, value])] : sources)}</select></label>
       <button class="button primary" type="submit">搜索</button></form>
@@ -181,7 +189,7 @@ export function createApp(board, draw) {
       list.innerHTML = '';
       try {
         let result;
-        if (localServer) {
+        if (localServer && !['audiodb', 'audius'].includes(fields.get('filter'))) {
           result = await request(`/api/search/${board}?${params}`);
         } else if (isWorks) {
           const { searchBangumi } = await import('./bangumi.js');
@@ -193,7 +201,7 @@ export function createApp(board, draw) {
         if (!form.isConnected) return;
         const results = result.results ?? [];
         status.innerHTML = `${esc(result.warning || (results.length ? `找到 ${results.length} 条结果` : '没有匹配的条目。可以尝试其他名称或手动录入。'))} ${sourceLink(result.sourceUrl, '原站')}`;
-        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small></span><span class="result-source">${esc(item.source)}</span></button></li>`).join('');
+        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small></span><span class="result-source">${esc(item.source)}${item.relatedSources?.length ? `<small>${esc(item.relatedSources.map((entry) => entry.source).join(' · '))}</small>` : ''}</span></button></li>`).join('');
         for (const button of list.querySelectorAll('[data-result]')) {
           button.addEventListener('click', () => showEditor(results[Number(button.dataset.result)]));
         }
@@ -222,7 +230,7 @@ export function createApp(board, draw) {
       ${isWorks ? `<label class="field full">作品简介<textarea name="description" maxlength="3000">${esc(item.description)}</textarea></label>` : ''}
       <label class="field full">我的笔记<textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
       ${isWorks && !editing ? '<label class="field">初始推荐指数（可稍后打分）<input name="initialScore" type="number" min="0" max="10" step="0.1" placeholder="0–10"></label>' : ''}
-      ${filled ? `<label class="field full">榜单已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的名次'], ...boardData.items.map((current, index) => [current.id, `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
+      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...boardData.items.map((current, index) => [current.id, unranked ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
       </div><p class="form-error" role="alert" hidden></p><div class="dialog-actions">${actionButton(editing ? '取消' : '返回搜索', editing ? 'detail' : 'add', item.id)}<button class="button primary" type="submit">${editing ? '保存修改' : '加入档案'}</button></div>
       </form>`);
     const form = dialog.querySelector('form');
@@ -276,7 +284,8 @@ export function createApp(board, draw) {
     add: showSearch, manual: () => showEditor(), detail: (_, item) => showDetail(item),
     edit: (_, item) => showEditor(item, true), remove: (_, item) => confirmRemove(item),
     'confirm-remove': (_, item) => removeItem(item), close: () => dialog.close(),
-    data: showData, 'clear-demo': clearDemo, 'confirm-clear': confirmClear, export: exportData,
+    data: showData, 'clear-demo': () => clearDemo(), 'confirm-clear': () => confirmClear(), export: exportData,
+    'start-own': () => clearDemo(true), 'confirm-start-own': () => confirmClear(true),
   };
 
   document.addEventListener('click', async (event) => {

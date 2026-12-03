@@ -5,31 +5,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="在本地收藏、整理你的十张私藏唱片。">
-  <title>专辑 Top 10 · 回声档案</title>
+  <title>专辑 Top 10</title>
   <link rel="stylesheet" href="../style.css">
   <script type="module" src="./page.js"></script>
 </head>
 <body class="album-page" data-board="albums">
   <a class="skip" href="#main">跳到内容</a>
-  <header class="site-header">
+  <header class="site-header collection-header">
     <div class="wrap header-inner">
-      <a class="wordmark" href="../albums/" aria-label="回声档案首页"><span class="mark" aria-hidden="true"></span><span>回声档案<small>ECHO ARCHIVE</small></span></a>
-      <nav class="site-nav" aria-label="站点导航"><a href="../albums/" aria-current="page">专辑榜单</a><a href="../artists/">音乐人榜</a><a href="../works/">作品指数</a></nav>
-      <button class="local-button" data-action="data"><span aria-hidden="true"></span>本地档案</button>
+      <nav class="site-nav" aria-label="收藏导航"><a href="../albums/" aria-current="page">专辑</a><a href="../artists/">音乐人</a></nav>
+      <div class="header-tools"><a class="layout-switch" href="../b/albums/">版式 B</a><button class="local-button" type="button" data-action="data">本地档案</button></div>
     </div>
   </header>
   <main class="wrap" id="main">
-    <div class="page-intro">
-      <div><p class="eyebrow"><span aria-hidden="true"></span> 唱片收藏</p><h1>Album <em>Top 10</em></h1><p class="intro-copy">把最喜欢的十张唱片，放进自己的收藏。</p></div>
-      <button class="button primary" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加专辑</button>
+    <div class="page-intro collection-intro">
+      <h1>Album <em>Top 10</em></h1>
+      <div class="intro-actions"><button class="button primary" type="button" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加专辑</button><button class="button ghost" data-action="start-own" id="start-own" hidden>从空收藏开始</button></div>
     </div>
     <div id="featured" class="featured-slot" aria-live="polite"></div>
     <section class="directory" id="directory" aria-labelledby="directory-title">
-      <div class="section-head"><div><p class="eyebrow">THE COLLECTION</p><h2 id="directory-title">唱片目录</h2></div><div class="section-tools"><span id="count" class="record-count"></span><button class="button ghost small" id="manage-button" data-action="manage">编辑排序</button></div></div>
+      <div class="section-head"><h2 id="directory-title">唱片目录</h2><div class="section-tools"><span id="count" class="record-count"></span><button class="button ghost small" id="manage-button" data-action="manage">编辑排序</button></div></div>
       <div id="ranking"><p class="empty">正在读取本地榜单…</p></div>
     </section>
   </main>
-  <footer class="wrap site-footer"><span>回声档案 <span aria-hidden="true">/</span> ECHO ARCHIVE</span><span>专辑榜单</span></footer>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

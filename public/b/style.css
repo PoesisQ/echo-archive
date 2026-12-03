@@ -1,0 +1,65 @@
+.poster-page{--paper:#f6f4ed;--panel:#fcfaf3;--ink:#232924;--soft:#565d54;--accent:#284d49;--line:#d4d7ce;--light:#e7eae0;--rail-gutter:max(clamp(20px,5vw,70px),calc((100vw - 1312px) / 2));--rail-gap:clamp(12px,1.15vw,22px);--poster-width:clamp(149px,min(16.1vw,23vh),244px)}
+.poster-page::before{background:radial-gradient(ellipse at 47% -10%,#fffefa8a,transparent 75%)}
+.poster-wrap{width:calc(100% - 2 * var(--rail-gutter));margin-inline:auto}
+.poster-header{border-bottom:1px solid var(--line)}
+.poster-topbar{display:flex;align-items:center;justify-content:space-between;height:65px;gap:20px}
+.poster-nav,.poster-header-tools{display:flex;align-items:center;gap:clamp(13px,2.5vw,33px);font-size:.86rem;white-space:nowrap}
+.poster-nav a{display:grid;align-items:center;height:65px;position:relative;color:var(--soft)}
+.poster-nav [aria-current=page]{color:var(--ink);font-weight:600}
+.poster-nav [aria-current=page]::after{position:absolute;content:"";inset:auto 0 -1px;height:2px;background:var(--accent)}
+.poster-header-tools>a{color:var(--soft)}
+.poster-header-tools>a:hover,.poster-nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.poster-header-tools .local-button{min-height:35px}
+.poster-intro{display:flex;align-items:end;justify-content:space-between;gap:16px;min-height:clamp(138px,23vh,218px);padding:30px 0 clamp(21px,4vh,41px)}
+.poster-intro h1{margin:0;font-size:clamp(4.3rem,8.75vw,8rem);letter-spacing:-.043em;line-height:.87}
+.poster-intro h1 em{color:#4e6860}
+.poster-add{display:flex;align-items:center;gap:8px;margin-bottom:1px}
+.poster-add .ghost{border-color:transparent;color:var(--soft)}
+.poster-add .ghost:hover{border-color:var(--line);color:var(--ink)}
+.poster-stage{position:relative;isolation:isolate;background:#10222b url('../media/night-tide.png') center 49%/cover;border-block:1px solid #263c41}
+.poster-stage::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(106deg,#112124e5 4%,#101d20db 53%,#0b181edb 100%)}
+.poster-window{--fade-left:0px;--fade-right:0px;mask-image:linear-gradient(90deg,transparent 0px,#000 var(--fade-left),#000 calc(100% - var(--fade-right)),transparent 100%)}
+.poster-window.can-left{--fade-left:min(8vw,110px)}
+.poster-window.can-right{--fade-right:min(12vw,160px)}
+.poster-rail{display:flex;gap:var(--rail-gap);width:100%;min-height:calc(var(--poster-width) * 16 / 9 + clamp(54px,9vw,112px));align-items:center;overflow-x:auto;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-inline:contain;scroll-padding-inline:var(--rail-gutter);padding:clamp(27px,4.5vw,56px) var(--rail-gutter);outline-offset:-5px;color:#f8f5ed}
+.poster-rail::-webkit-scrollbar{display:none}
+.poster-rail.dragging,.poster-rail.dragging button{cursor:grabbing}
+.poster-rail:focus-visible{outline-color:#b5ccc7}
+.poster-card{display:flex;flex-direction:column;position:relative;aspect-ratio:9/16;min-width:0;background:var(--poster-color,#394145);color:var(--poster-ink,#fbf8ee);border:0;border-radius:0;padding:2px;text-align:left;isolation:isolate;overflow:hidden;box-shadow:0 10px 22px #050c1163;transition:background-color .24s,color .24s,transform .23s,box-shadow .23s}
+.poster-card::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(180deg,transparent 65%,color-mix(in srgb,var(--poster-ink,#f9f6ea) 6%,transparent));pointer-events:none}
+button.poster-card{flex:0 0 var(--poster-width);width:var(--poster-width);user-select:none;-webkit-user-select:none}
+button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
+.poster-art{width:100%;aspect-ratio:1;flex:none;background:linear-gradient(145deg,#13242c38,#13242cbd),url('../media/night-tide.png') center/cover}
+.poster-art::before,.poster-art::after{display:none}
+.poster-art img{pointer-events:none}
+.poster-label{display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;flex:0 1 auto;margin:auto 0 0;padding:0 8px 10px;color:inherit;font-size:clamp(.94rem,1.44vw,1.39rem);line-height:1.08;font-weight:600;letter-spacing:-.022em}
+.poster-empty{color:#f6eee3;line-height:1.6;max-width:26em}
+.poster-controls{display:flex;align-items:center;gap:17px;min-height:77px;color:var(--soft)}
+.poster-controls p{font-family:var(--mono);font-size:.76rem;white-space:nowrap}
+.poster-progress{margin-left:auto;width:clamp(70px,15vw,196px);height:2px;background:var(--line);position:relative}
+.poster-progress span{position:absolute;top:0;bottom:0;background:#637972;left:var(--progress-start,0%);width:var(--progress-width,100%)}
+.poster-nav-controls{display:flex;gap:6px}
+.poster-nav-controls .button{min-height:32px;border-color:var(--line);font-size:.77rem}
+.poster-controls:not(:has(.poster-nav-controls:not([hidden]))) .poster-progress{visibility:hidden}
+@media(hover:hover){button.poster-card:hover{transform:translateY(-6px);box-shadow:0 18px 27px #050c1190}}
+
+dialog#poster-detail{--detail-width:min(267px,40vw,43dvh);--detail-gap:clamp(8px,1.35vw,20px);width:max-content;max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);padding:0;overflow:visible;background:transparent;border:0;box-shadow:none}
+#poster-detail::backdrop{background:#08101596;backdrop-filter:blur(11px);animation:poster-backdrop .27s ease both}
+.poster-pair{display:flex;gap:var(--detail-gap);position:relative;align-items:stretch;isolation:isolate}
+.poster-pair .poster-card{width:var(--detail-width);height:calc(var(--detail-width) * 16 / 9);flex:0 0 var(--detail-width);box-shadow:0 22px 48px #02070c85;transform-origin:top left}
+.poster-pair .poster-front{z-index:2}
+.poster-pair .poster-info{z-index:1;padding:clamp(12px,1.5vw,22px);justify-content:space-between;gap:6px;container-type:inline-size}
+.poster-info .poster-origin{font-size:clamp(.76rem,1.28vw,1.22rem);line-height:1.12;font-weight:600;overflow-wrap:anywhere}
+.poster-info h2{font:600 clamp(1rem,13.2cqi,2.35rem)/.97 var(--sans);letter-spacing:-.038em;text-align:right;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.poster-facts{font-size:clamp(.67rem,1.05vw,.95rem);line-height:1.26;text-align:right;overflow-wrap:anywhere;display:grid;gap:4px}
+.poster-facts .poster-genre,.poster-facts .poster-note{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.poster-facts .poster-note{font-size:.85em;opacity:.86}
+.poster-detail-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:3px 9px;margin-top:5px;line-height:1.25}
+.poster-detail-actions button,.poster-detail-actions a{background:none;border:0;padding:2px 0;color:inherit;text-decoration:underline;text-underline-offset:2px;font-size:inherit;white-space:normal}
+.poster-detail-actions button:hover,.poster-detail-actions a:hover{text-decoration-thickness:2px}
+.poster-detail-actions button:focus-visible,.poster-detail-actions a:focus-visible{outline-color:currentColor}
+.poster-close{position:absolute;top:-43px;right:0;height:34px;width:34px;color:#fff;background:#122023c4;border:1px solid #e2ebdf75;border-radius:2px;font-size:1.35rem;line-height:1;z-index:4}
+.poster-close:hover{background:#334849}
+@keyframes poster-backdrop{from{opacity:0}to{opacity:1}}
+@media(max-width:680px){.poster-page{--poster-width:clamp(136px,43vw,181px);--rail-gutter:16px}.poster-topbar,.poster-nav a{height:57px}.poster-intro{align-items:start;min-height:0;padding:41px 0 18px;flex-direction:column;gap:16px}.poster-intro h1{font-size:clamp(3.65rem,13.5vw,5.5rem)}.poster-add{flex-flow:row-reverse wrap;justify-content:flex-end}.poster-add .button{min-height:38px;padding-inline:12px;font-size:.8rem}.poster-window.can-left{--fade-left:24px}.poster-window.can-right{--fade-right:44px}.poster-controls{min-height:59px;gap:8px}.poster-progress{width:50px}.poster-label{padding:0 7px 8px}.poster-pair .poster-info{padding:10px}.poster-detail-actions{gap:3px 5px}}
+@media(max-height:455px){.poster-close{right:auto;left:0;top:5px;transform:translateX(-110%)}.poster-info h2{-webkit-line-clamp:3}.poster-facts .poster-note{display:none}}
