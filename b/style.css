@@ -22,7 +22,7 @@
 .poster-intro{display:flex;align-items:end;justify-content:space-between;gap:16px;min-height:clamp(115px,17.5vh,168px);padding:14px 0 clamp(21px,3.2vh,32px)}
 .poster-intro h1{margin:0;font-size:clamp(3.75rem,7.8vw,7rem);letter-spacing:-.043em;line-height:.92}
 .poster-intro h1 em{color:#566461}
-.poster-add{display:flex;align-items:center;gap:8px;margin-bottom:1px}
+.poster-add{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:1px}
 .poster-add .ghost{border-color:transparent;color:var(--soft)}
 .poster-add .ghost:hover{border-color:var(--line);color:var(--ink)}
 .poster-add .primary{min-height:42px;padding:8px 18px;border:0;border-radius:999px;background:#6a706f;color:#fff}

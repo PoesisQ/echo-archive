@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- The collection name and sleeve art lead. Starting a collection is the only primary action. -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="看看朋友收藏的音乐，创建自己的 Top 收藏。">
+  <title>音乐收藏</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./page.js"></script>
+</head>
+<body class="share-page">
+  <a class="skip" href="#main">跳到内容</a>
+  <header class="share-header">
+    <div class="share-wrap share-topbar">
+      <span class="share-brand">音乐收藏</span>
+      <a class="button primary share-create" id="create-collection" href="../b/albums/?limit=10">做我的 Top 10</a>
+    </div>
+  </header>
+  <main class="share-wrap" id="main">
+    <div class="share-heading">
+      <div>
+        <p class="share-kind" id="share-kind" hidden></p>
+        <h1 id="collection-title">音乐收藏</h1>
+      </div>
+      <p class="share-count" id="share-count" hidden></p>
+    </div>
+    <p class="share-status" id="share-status" role="status">正在打开收藏…</p>
+    <section class="share-gallery" id="share-gallery" aria-labelledby="collection-title" hidden>
+      <ul class="share-list" id="share-items"></ul>
+    </section>
+    <noscript><p class="share-status">启用 JavaScript 后即可查看分享的收藏。</p></noscript>
+  </main>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { art, createApp, esc, sourceLink } from '../app.js';
 import { setMusicSize } from '../music-navigation.js';
+import { bindMusicShare } from '../share-actions.js';
 import { applyPalette } from './palette.js';
 
 const board = document.body.dataset.board;
@@ -297,4 +298,5 @@ reducedMotion.addEventListener('change', ({ matches }) => {
 });
 
 setMusicSize(app.limit);
+bindMusicShare(app, board);
 app.start();
