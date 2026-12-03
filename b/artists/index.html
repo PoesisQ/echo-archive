@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- 同等大小的音乐人海报是主体。添加音乐人为主要操作，详情随照片展开。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="十位音乐人的横向收藏。">
+  <title>Artist Top 10</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../style.css">
+  <script type="module" src="../page.js"></script>
+</head>
+<body class="poster-page" data-board="artists">
+  <a class="skip" href="#main">跳到内容</a>
+  <header class="poster-header"><div class="poster-wrap poster-topbar">
+    <nav class="poster-nav" aria-label="音乐收藏"><a href="../albums/">专辑</a><a href="../artists/" aria-current="page">音乐人</a></nav>
+    <div class="poster-header-tools"><a href="../../artists/">版式 A</a><button class="local-button" data-action="data">本地档案</button></div>
+  </div></header>
+  <main id="main">
+    <div class="poster-wrap poster-intro"><h1>Artist <em>Top 10</em></h1>
+      <div class="poster-add"><button class="button ghost" data-action="start-own" id="start-own" hidden>从空收藏开始</button><button class="button primary" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加音乐人</button></div>
+    </div>
+    <section class="poster-stage" aria-label="音乐人收藏">
+      <div class="poster-window" id="poster-window"><div id="ranking" class="poster-rail" tabindex="0" aria-label="横向浏览音乐人"><p class="poster-empty">正在读取本地收藏…</p></div></div>
+    </section>
+    <div class="poster-wrap poster-controls"><p id="count" aria-live="polite"></p><div class="poster-progress" aria-hidden="true"><span></span></div><div class="poster-nav-controls" id="poster-nav-controls" hidden><button class="button small" id="previous">上一组</button><button class="button small" id="next">下一组</button></div></div>
+  </main>
+  <dialog id="poster-detail" aria-labelledby="poster-title"></dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,147 @@
+import { art, createApp, esc, sourceLink } from '../app.js';
+import { applyPalette } from './palette.js';
+
+const board = document.body.dataset.board;
+const isAlbum = board === 'albums';
+const posterWindow = document.querySelector('#poster-window');
+const rail = document.querySelector('.poster-rail');
+const count = document.querySelector('#count');
+const progress = document.querySelector('.poster-progress');
+const nav = document.querySelector('#poster-nav-controls');
+const previous = document.querySelector('#previous');
+const next = document.querySelector('#next');
+const detail = document.querySelector('#poster-detail');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let opener;
+
+const cover = (item, eager = false) => `${art(item, 'poster-art', eager)}<span class="poster-label">${esc(item.title)}</span>`;
+
+function applyTone(target, { color, ink }) {
+  target.style.setProperty('--poster-color', color);
+  target.style.setProperty('--poster-ink', ink);
+}
+
+function showPosition() {
+  const maximum = Math.max(0, rail.scrollWidth - rail.clientWidth);
+  const offset = Math.min(maximum, Math.max(0, rail.scrollLeft));
+  const atStart = offset < 2;
+  const atEnd = maximum - offset < 2;
+  posterWindow.classList.toggle('can-left', !atStart);
+  posterWindow.classList.toggle('can-right', !atEnd);
+  previous.disabled = atStart;
+  next.disabled = atEnd;
+  nav.hidden = maximum < 2;
+  if (rail.scrollWidth) {
+    progress.style.setProperty('--progress-start', `${100 * offset / rail.scrollWidth}%`);
+    progress.style.setProperty('--progress-width', `${100 * rail.clientWidth / rail.scrollWidth}%`);
+  }
+}
+
+function scrollGroup(direction) {
+  const card = rail.querySelector('.poster-card');
+  if (!card) return;
+  const cell = card.offsetWidth + parseFloat(getComputedStyle(rail).columnGap);
+  const visible = Math.max(1, Math.floor((rail.clientWidth - 45) / cell) - 1);
+  rail.scrollBy({ left: direction * cell * visible, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+}
+
+previous.addEventListener('click', () => scrollGroup(-1));
+next.addEventListener('click', () => scrollGroup(1));
+rail.addEventListener('scroll', showPosition, { passive: true });
+new ResizeObserver(showPosition).observe(rail);
+rail.addEventListener('keydown', (event) => {
+  const directions = { ArrowLeft: -1, ArrowRight: 1 };
+  if (event.key in directions) {
+    event.preventDefault();
+    scrollGroup(directions[event.key]);
+  }
+  if (event.key === 'Home' || event.key === 'End') {
+    event.preventDefault();
+    rail.scrollTo({ left: event.key === 'Home' ? 0 : rail.scrollWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  }
+});
+
+let drag;
+let draggedAt = -Infinity;
+rail.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse' && event.button === 0 && rail.scrollWidth > rail.clientWidth) {
+    drag = { id: event.pointerId, start: event.clientX, left: rail.scrollLeft, active: false };
+  }
+});
+rail.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  const offset = event.clientX - drag.start;
+  if (!drag.active && Math.abs(offset) < 7) return;
+  if (!drag.active) {
+    rail.setPointerCapture(event.pointerId);
+    drag.active = true;
+    rail.classList.add('dragging');
+  }
+  event.preventDefault();
+  rail.scrollLeft = drag.left - offset;
+});
+function finishDrag(event) {
+  if (drag?.id !== event.pointerId) return;
+  if (drag.active) draggedAt = performance.now();
+  drag = undefined;
+  rail.classList.remove('dragging');
+}
+window.addEventListener('pointerup', finishDrag);
+window.addEventListener('pointercancel', finishDrag);
+rail.addEventListener('click', (event) => {
+  if (performance.now() - draggedAt < 140) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+
+const app = createApp(board, ({ items, demo }) => {
+  const offset = rail.scrollLeft;
+  count.textContent = `${items.length} / 10${demo ? ' · 示例' : ''}`;
+  rail.innerHTML = items.length ? items.map((item) => `<button class="poster-card" data-action="poster" data-id="${esc(item.id)}" aria-haspopup="dialog">${cover(item)}</button>`).join('') : `<p class="poster-empty">${isAlbum ? '专辑' : '音乐人'}收藏为空。</p>`;
+  rail.scrollLeft = offset;
+  for (const card of rail.querySelectorAll('.poster-card')) applyPalette(card, (palette) => applyTone(card, palette));
+  showPosition();
+});
+
+app.on('poster', (_id, item, card) => {
+  opener = card;
+  const start = card.getBoundingClientRect();
+  const origin = isAlbum ? item.creator : item.subtitle || item.creator;
+  const genre = item.genre;
+  detail.innerHTML = `<div class="poster-pair"><button class="poster-close" type="button" aria-label="关闭详情">×</button>
+    <div class="poster-card poster-front" aria-hidden="true">${cover(item, true)}</div>
+    <article class="poster-card poster-info"><div class="poster-origin">${esc(origin)}</div><h2 id="poster-title">${esc(item.title)}</h2>
+    <div class="poster-facts">${item.date ? `<time datetime="${esc(item.date)}">${esc(item.date)}</time>` : ''}
+    ${genre ? `<p class="poster-genre">${esc(genre)}</p>` : ''}${!isAlbum && item.creator !== origin && item.creator ? `<p>${esc(item.creator)}</p>` : ''}
+    ${item.note ? `<p class="poster-note">${esc(item.note)}</p>` : ''}
+    <div class="poster-detail-actions">${sourceLink(item.url, item.source)}<button type="button" data-action="edit" data-id="${esc(item.id)}">编辑</button><button type="button" data-action="remove" data-id="${esc(item.id)}">移除</button></div>
+    </div></article></div>`;
+  const pair = detail.querySelector('.poster-pair');
+  const front = detail.querySelector('.poster-front');
+  const info = detail.querySelector('.poster-info');
+  const computed = getComputedStyle(card);
+  const color = computed.getPropertyValue('--poster-color').trim();
+  const ink = computed.getPropertyValue('--poster-ink').trim();
+  if (color && ink) applyTone(pair, { color, ink });
+  applyPalette(front, (palette) => applyTone(pair, palette));
+  detail.showModal();
+  detail.querySelector('.poster-close').focus({ preventScroll: true });
+
+  if (!reducedMotion.matches) {
+    const end = front.getBoundingClientRect();
+    const startTransform = `translate(${start.left - end.left}px, ${start.top - end.top}px) scale(${start.width / end.width}, ${start.height / end.height})`;
+    const timing = { duration: 430, easing: 'cubic-bezier(.2,.73,.22,1)', fill: 'backwards' };
+    front.animate([{ transform: startTransform }, { transform: 'none' }], timing);
+    info.animate([{ transform: 'translate(-33%,44%) scale(.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ...timing, delay: 115 });
+  }
+});
+
+detail.addEventListener('click', (event) => {
+  if (!event.target.closest('.poster-card') || event.target.closest('[data-action=edit], [data-action=remove]')) detail.close();
+});
+detail.addEventListener('close', () => {
+  if (!document.querySelector('#dialog').open) opener?.focus({ preventScroll: true });
+});
+
+app.start();

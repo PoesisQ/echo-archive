@@ -45,7 +45,7 @@ const app = createApp('works', ({ items, demo }) => {
     <div class="chart-bar"><h2 id="chart-title">评分 K 线</h2><div class="chart-controls">
     <select class="control" id="select-work" aria-label="选择要查看的作品">${optionList(items.map((item) => [item.id, item.title]), selected.id)}</select>
     <div class="range-controls" role="group" aria-label="图表范围">${[['all', '全部'], ['30', '30 日'], ['90', '90 日']].map(([value, label]) => `<button class="button small" data-action="range" data-range="${value}" aria-pressed="${value === range}">${label}</button>`).join('')}</div></div></div>
-    <canvas id="price-chart" class="chart-canvas" tabindex="0" aria-label="推荐评分蜡烛图，使用左右方向键切换日期" aria-describedby="chart-caption"></canvas>
+    <canvas id="score-chart" class="chart-canvas"></canvas>
     <p id="chart-caption" class="chart-caption" aria-live="polite"></p>
     </section><aside class="work-profile" aria-label="选中作品">
       <div class="work-profile-top">${art(selected, '', true)}<div><p class="eyebrow">${esc(selected.category || '作品')} ${year(selected) ? ` / ${esc(year(selected))}` : ''}</p>
@@ -55,7 +55,7 @@ const app = createApp('works', ({ items, demo }) => {
       ${typeof delta === 'number' ? `<span class="score-delta ${delta < 0 ? 'negative' : ''}" title="与上次评分相比">${delta > 0 ? '+' : ''}${delta.toFixed(1)}</span>` : ''}</div></div>
       <div class="work-buttons"><button class="button score-button" data-action="score" data-id="${esc(selected.id)}">${history.length ? '更新评分' : '记录评分'}</button><button class="button" data-action="history" data-id="${esc(selected.id)}">历史</button><button class="button details-button" data-action="detail" data-id="${esc(selected.id)}">资料</button></div>
     </aside></div>`;
-  cleanupChart = mountChart({ canvas: document.querySelector('#price-chart'), caption: document.querySelector('#chart-caption'), history, range });
+  cleanupChart = mountChart({ canvas: document.querySelector('#score-chart'), caption: document.querySelector('#chart-caption'), history, range });
   document.querySelector('#select-work').addEventListener('change', (event) => {
     selectedId = event.target.value;
     app.update();
@@ -65,7 +65,7 @@ const app = createApp('works', ({ items, demo }) => {
   const sorted = [...items].sort((a, b) => (latestScore(b) ?? -1) - (latestScore(a) ?? -1));
   list.innerHTML = `<div class="tier-list">${tiers.map((tier) => {
     const entries = sorted.filter((item) => tierOf(item) === tier);
-    return `<section class="tier-row" data-tier="${tier.key}" aria-label="${tier.key === 'unrated' ? '未评分' : `${tier.label} 级`} info"><h3 class="tier-rank"><strong>${tier.label}</strong><small>${esc(tier.range)}</small></h3>
+    return `<section class="tier-row" data-tier="${tier.key}" aria-label="${tier.key === 'unrated' ? '未评分' : `${tier.label} 级`}"><h3 class="tier-rank"><strong>${tier.label}</strong><small>${esc(tier.range)}</small></h3>
     ${entries.length ? `<ul class="tier-items">${entries.map((item) => `<li><button class="tier-work" data-action="select" aria-pressed="${item.id === selected.id}" data-id="${esc(item.id)}">${art(item)}<span class="tier-name">${esc(item.title)}<span class="tier-score">${scoreText(latestScore(item))}</span></span></button></li>`).join('')}</ul>` : '<p class="tier-items tier-empty">暂无作品</p>'}</section>`;
   }).join('')}</div>`;
 });
