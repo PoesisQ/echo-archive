@@ -13,6 +13,7 @@ const next = document.querySelector('#next');
 const detail = document.querySelector('#poster-detail');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let opener;
+let detailMotion;
 
 const cover = (item, eager = false) => `${art(item, 'poster-art', eager)}<span class="poster-label">${esc(item.title)}</span>`;
 
@@ -95,31 +96,64 @@ rail.addEventListener('click', (event) => {
   }
 }, true);
 
-const app = createApp(board, ({ items, demo }) => {
+const app = createApp(board, ({ items }) => {
   const offset = rail.scrollLeft;
-  count.textContent = `${items.length} / 10${demo ? ' · 示例' : ''}`;
+  count.textContent = `${items.length} / 10`;
   rail.innerHTML = items.length ? items.map((item) => `<button class="poster-card" data-action="poster" data-id="${esc(item.id)}" aria-haspopup="dialog">${cover(item)}</button>`).join('') : `<p class="poster-empty">${isAlbum ? '专辑' : '音乐人'}收藏为空。</p>`;
   rail.scrollLeft = offset;
   for (const card of rail.querySelectorAll('.poster-card')) applyPalette(card, (palette) => applyTone(card, palette));
   showPosition();
 });
 
+async function animateDetail(pair, start) {
+  const front = pair.querySelector('.poster-front');
+  const info = pair.querySelector('.poster-info');
+  const actions = info.querySelector('.poster-detail-actions');
+  const end = front.getBoundingClientRect();
+  const infoBounds = info.getBoundingClientRect();
+  const startTransform = `translate(${start.left - end.left}px, ${start.top - end.top}px) scale(${start.width / end.width}, ${start.height / end.height})`;
+  const slideDistance = end.left - infoBounds.left;
+  const motion = { animation: null };
+  const easing = 'cubic-bezier(.2,.73,.22,1)';
+  detailMotion = motion;
+  pair.classList.add('poster-flipping');
+  actions.inert = true;
+  try {
+    motion.animation = front.animate([{ transform: startTransform }, { transform: 'none' }], { duration: 410, easing, fill: 'backwards' });
+    await motion.animation.finished;
+    if (detailMotion !== motion || !detail.open || !pair.isConnected) return;
+    motion.animation = info.animate([
+      { transform: `translateX(${slideDistance}px) scale(.91)`, opacity: .65, filter: 'blur(3px)', boxShadow: '0 8px 17px #02070c55' },
+      { transform: 'none', opacity: 1, filter: 'none', boxShadow: '0 16px 38px #02070c75' },
+    ], { duration: 360, easing, fill: 'backwards' });
+    pair.classList.remove('poster-flipping');
+    await motion.animation.finished;
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error;
+  } finally {
+    pair.classList.remove('poster-flipping');
+    actions.inert = false;
+    if (detailMotion === motion) detailMotion = undefined;
+  }
+}
+
 app.on('poster', (_id, item, card) => {
+  if (detail.open) return;
+  detailMotion?.animation?.cancel();
   opener = card;
   const start = card.getBoundingClientRect();
   const origin = isAlbum ? item.creator : item.subtitle || item.creator;
-  const genre = item.genre;
+  const date = item.date ? `<time class="poster-date" datetime="${esc(item.date)}">${esc(item.date)}</time>` : '';
   detail.innerHTML = `<div class="poster-pair"><button class="poster-close" type="button" aria-label="关闭详情">×</button>
-    <div class="poster-card poster-front" aria-hidden="true">${cover(item, true)}</div>
-    <article class="poster-card poster-info"><div class="poster-origin">${esc(origin)}</div><h2 id="poster-title">${esc(item.title)}</h2>
-    <div class="poster-facts">${item.date ? `<time datetime="${esc(item.date)}">${esc(item.date)}</time>` : ''}
-    ${genre ? `<p class="poster-genre">${esc(genre)}</p>` : ''}${!isAlbum && item.creator !== origin && item.creator ? `<p>${esc(item.creator)}</p>` : ''}
+    <div class="poster-card poster-front">${art(item, 'poster-art', true)}${date}</div>
+    <article class="poster-card poster-info"><div class="poster-copy"><div class="poster-identity">
+    ${origin ? `<p class="poster-origin">${esc(origin)}</p>` : ''}<h2 id="poster-title">${esc(item.title)}</h2>
+    <div class="poster-facts">${item.genre ? `<p class="poster-genre">${esc(item.genre)}</p>` : ''}
+    ${!isAlbum && item.creator !== origin && item.creator ? `<p class="poster-fact">${esc(item.creator)}</p>` : ''}
     ${item.note ? `<p class="poster-note">${esc(item.note)}</p>` : ''}
-    <div class="poster-detail-actions">${sourceLink(item.url, item.source)}<button type="button" data-action="edit" data-id="${esc(item.id)}">编辑</button><button type="button" data-action="remove" data-id="${esc(item.id)}">移除</button></div>
-    </div></article></div>`;
+    </div></div></div><div class="poster-detail-actions">${sourceLink(item.url, item.source)}<button type="button" data-action="edit" data-id="${esc(item.id)}">编辑</button><button type="button" data-action="remove" data-id="${esc(item.id)}">移除</button></div></article></div>`;
   const pair = detail.querySelector('.poster-pair');
   const front = detail.querySelector('.poster-front');
-  const info = detail.querySelector('.poster-info');
   const computed = getComputedStyle(card);
   const color = computed.getPropertyValue('--poster-color').trim();
   const ink = computed.getPropertyValue('--poster-ink').trim();
@@ -127,21 +161,20 @@ app.on('poster', (_id, item, card) => {
   applyPalette(front, (palette) => applyTone(pair, palette));
   detail.showModal();
   detail.querySelector('.poster-close').focus({ preventScroll: true });
-
-  if (!reducedMotion.matches) {
-    const end = front.getBoundingClientRect();
-    const startTransform = `translate(${start.left - end.left}px, ${start.top - end.top}px) scale(${start.width / end.width}, ${start.height / end.height})`;
-    const timing = { duration: 430, easing: 'cubic-bezier(.2,.73,.22,1)', fill: 'backwards' };
-    front.animate([{ transform: startTransform }, { transform: 'none' }], timing);
-    info.animate([{ transform: 'translate(-33%,44%) scale(.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ...timing, delay: 115 });
-  }
+  if (!reducedMotion.matches) return animateDetail(pair, start);
 });
 
 detail.addEventListener('click', (event) => {
   if (!event.target.closest('.poster-card') || event.target.closest('[data-action=edit], [data-action=remove]')) detail.close();
 });
 detail.addEventListener('close', () => {
+  if (detail.open) return;
+  detailMotion?.animation?.cancel();
   if (!document.querySelector('#dialog').open) opener?.focus({ preventScroll: true });
+});
+
+reducedMotion.addEventListener('change', ({ matches }) => {
+  if (matches) detailMotion?.animation?.cancel();
 });
 
 app.start();

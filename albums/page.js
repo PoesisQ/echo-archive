@@ -4,9 +4,9 @@ const featured = document.querySelector('#featured');
 const ranking = document.querySelector('#ranking');
 const count = document.querySelector('#count');
 
-const app = createApp('albums', ({ items, demo }) => {
+const app = createApp('albums', ({ items }) => {
   const first = items[0];
-  count.textContent = `${items.length} / 10 张${demo ? ' · 示例' : ''}`;
+  count.textContent = `${items.length} / 10 张`;
   featured.innerHTML = first ? `<article class="album-feature" aria-label="榜首专辑">
     ${art(first, 'feature-art', true)}
     <div class="feature-copy"><p class="feature-label"><span class="pill-number">NO. 01</span> 榜首专辑</p>
