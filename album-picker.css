@@ -92,7 +92,7 @@
   aspect-ratio: 1;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: calc(4 * 100% / 96);
   background: var(--light);
 }
 
@@ -125,20 +125,6 @@
 
 .album-picker-tile:has(img):not(:focus-visible) > .album-picker-cover-name { display: none; }
 
-.album-picker-tile::after {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  content: '';
-  border: 1px solid var(--accent);
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--panel) 76%, transparent);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.album-picker-tile[aria-pressed='true']::after { opacity: 1; }
-
 .album-picker-trace {
   position: absolute;
   z-index: 3;
@@ -146,21 +132,21 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  transform-origin: center;
+  /* The path spans 96 of the 100 viewBox units. Put its stroke on the artwork edge. */
+  transform: scale(calc(100 / 96));
   fill: none;
-  stroke: #eafffb;
-  stroke-width: 1.7px;
+  stroke: var(--accent);
+  stroke-width: 1px;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 3px #baf4e8);
   opacity: 0;
   pointer-events: none;
 }
 
+.album-picker-tile[aria-pressed='true'] .album-picker-trace { opacity: 1; }
+
 .album-picker-trace path {
   /* Measure the dash and the outline in the same SVG coordinates at every tile size. */
   vector-effect: none;
-  stroke-dasharray: 100 100;
-  stroke-dashoffset: 100;
 }
 
 .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace {
@@ -171,10 +157,6 @@
   animation:
     album-picker-perimeter var(--trace-draw) linear forwards,
     album-picker-closed-ring var(--trace-draw) step-end forwards;
-}
-
-.album-picker-tile[aria-pressed='true'][data-tracing]::after {
-  animation: album-picker-keyline var(--trace-settle) ease-out var(--trace-settle-delay) both;
 }
 
 .album-picker-check {
@@ -214,21 +196,30 @@
 
 .album-picker-actions { display: flex; justify-content: end; gap: 8px; }
 
-@keyframes album-picker-perimeter { to { stroke-dashoffset: 0; } }
-@keyframes album-picker-closed-ring { to { stroke-dasharray: none; } }
-
-@keyframes album-picker-settle {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(.965); }
+@keyframes album-picker-perimeter {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
 }
 
-@keyframes album-picker-keyline {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes album-picker-closed-ring {
+  from { stroke-dasharray: 100 100; }
+  to { stroke-dasharray: none; }
+}
+
+@keyframes album-picker-settle {
+  from {
+    stroke: #eafffb;
+    stroke-width: 1.7px;
+    filter: drop-shadow(0 0 3px #baf4e8);
+  }
+  to {
+    stroke: var(--accent);
+    stroke-width: 1px;
+    filter: drop-shadow(0 0 0 transparent);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace,
-  .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace path,
-  .album-picker-tile[aria-pressed='true'][data-tracing]::after { animation: none; }
+  .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace path { animation: none; }
 }
