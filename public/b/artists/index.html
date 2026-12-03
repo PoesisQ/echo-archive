@@ -8,6 +8,7 @@
   <title>Artist Top 10</title>
   <link rel="stylesheet" href="../../style.css">
   <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../detail.css">
   <script type="module" src="../page.js"></script>
 </head>
 <body class="poster-page" data-board="artists">
@@ -23,7 +24,7 @@
     <section class="poster-stage" aria-label="音乐人收藏">
       <div class="poster-window" id="poster-window"><div id="ranking" class="poster-rail" tabindex="0" aria-label="横向浏览音乐人"><p class="poster-empty">正在读取本地收藏…</p></div></div>
     </section>
-    <div class="poster-wrap poster-controls"><p id="count" aria-live="polite"></p><div class="poster-progress" aria-hidden="true"><span></span></div><div class="poster-nav-controls" id="poster-nav-controls" hidden><button class="button small" id="previous">上一组</button><button class="button small" id="next">下一组</button></div></div>
+    <div class="poster-wrap poster-controls"><p id="count" aria-live="polite"></p><div class="poster-progress" aria-hidden="true"><span></span></div><div class="poster-nav-controls" id="poster-nav-controls" role="group" aria-label="翻页" hidden><button class="poster-arrow" id="previous" aria-label="上一组">←</button><span class="poster-arrow-separator" aria-hidden="true">·</span><button class="poster-arrow" id="next" aria-label="下一组">→</button></div></div>
   </main>
   <dialog id="poster-detail" aria-labelledby="poster-title"></dialog>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
