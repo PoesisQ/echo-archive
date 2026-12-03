@@ -1,4 +1,5 @@
 import { art, bindRanking, createApp, esc, meta, rank, year } from '../app.js';
+import { setMusicSize } from '../music-navigation.js';
 
 const featured = document.querySelector('#featured');
 const ranking = document.querySelector('#ranking');
@@ -6,7 +7,7 @@ const count = document.querySelector('#count');
 
 const app = createApp('albums', ({ items }) => {
   const first = items[0];
-  count.textContent = `${items.length} / 10 张`;
+  count.textContent = `${items.length} / ${app.limit} 张`;
   featured.innerHTML = first ? `<article class="album-feature" aria-label="榜首专辑">
     ${art(first, 'feature-art', true)}
     <div class="feature-copy"><p class="feature-label"><span class="pill-number">NO. 01</span> 榜首专辑</p>
@@ -20,4 +21,5 @@ const app = createApp('albums', ({ items }) => {
 });
 
 const manage = bindRanking(app, ranking);
+setMusicSize(app.limit);
 app.start();

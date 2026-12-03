@@ -18,6 +18,13 @@ dialog#poster-detail {
   animation: poster-backdrop .27s ease both;
 }
 
+#poster-detail[data-closing]::backdrop {
+  animation: poster-backdrop-out var(--poster-close-duration, .53s) ease-out both;
+}
+
+#poster-detail[data-closing] .poster-pair { pointer-events: none; }
+#poster-detail[data-closing] .poster-close { opacity: 0; }
+
 .poster-pair {
   position: relative;
   display: flex;
@@ -158,6 +165,7 @@ dialog#poster-detail {
   border-radius: 2px;
   font-size: 1.35rem;
   line-height: 1;
+  transition: opacity .14s ease;
 }
 
 .poster-close:hover {
@@ -169,11 +177,17 @@ dialog#poster-detail {
   to { opacity: 1; }
 }
 
+@keyframes poster-backdrop-out {
+  from { opacity: var(--poster-backdrop-opacity, 1); backdrop-filter: var(--poster-backdrop-filter, blur(11px)); }
+  to { opacity: 0; backdrop-filter: blur(0); }
+}
+
 @media (max-height: 455px) {
   .poster-close { top: 6px; right: 6px; }
   .poster-info .poster-copy { padding-top: 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #poster-detail::backdrop { animation: none; }
+  #poster-detail::backdrop, #poster-detail[data-closing]::backdrop { animation: none; }
+  .poster-close { transition: none; }
 }

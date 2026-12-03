@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="在本地整理你的十位最爱音乐人。">
+  <meta name="description" content="在本地整理你收藏的音乐人。">
   <title>音乐人 Top 10</title>
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="./style.css">
@@ -14,13 +14,16 @@
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header collection-header">
     <div class="wrap header-inner">
-      <nav class="site-nav" aria-label="收藏导航"><a href="../albums/">专辑</a><a href="../artists/" aria-current="page">音乐人</a></nav>
-      <div class="header-tools"><a class="layout-switch" href="../b/artists/">版式 B</a><button class="local-button" type="button" data-action="data">本地档案</button></div>
+      <nav class="site-nav" aria-label="收藏导航"><a href="../albums/" data-music-route>专辑</a><a href="../artists/" data-music-route aria-current="page">音乐人</a></nav>
+      <div class="header-tools">
+        <nav class="music-size-switch" aria-label="收藏上限"><span aria-hidden="true">Top</span><a href="?limit=10" data-music-limit="10" aria-label="Top 10" aria-current="page">10</a><span aria-hidden="true">·</span><a href="?limit=15" data-music-limit="15" aria-label="Top 15">15</a><span aria-hidden="true">·</span><a href="?limit=20" data-music-limit="20" aria-label="Top 20">20</a></nav>
+        <a class="layout-switch" href="../b/artists/" data-music-route>版式 B</a><button class="local-button" type="button" data-action="data">本地档案</button>
+      </div>
     </div>
   </header>
   <main class="wrap" id="main">
     <div class="page-intro collection-intro">
-      <h1>Artist <em>Top 10</em></h1>
+      <h1>Artist <em data-size-title>Top 10</em></h1>
       <div class="intro-actions"><button class="button primary" type="button" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加音乐人</button><button class="button ghost" data-action="start-own" id="start-own" hidden>从空收藏开始</button></div>
     </div>
     <div id="featured" class="featured-slot" aria-live="polite"></div>
