@@ -79,9 +79,15 @@ function actionButton(text, action, id = '', classes = 'small') {
   return `<button class="button ${classes}" type="button" data-action="${action}" data-id="${esc(id)}">${text}</button>`;
 }
 
+function musicLimit(search = window.location.search) {
+  const value = new URLSearchParams(search).get('limit');
+  return value === '15' || value === '20' ? Number(value) : 10;
+}
+
 export function createApp(board, draw) {
   const name = { albums: '专辑', artists: '音乐人', works: '作品' }[board];
   const isWorks = board === 'works';
+  const limit = isWorks ? null : musicLimit();
   const unranked = document.body.classList.contains('poster-page');
   const startOwnButton = document.querySelector('#start-own');
   const api = `/api/boards/${board}`;
@@ -99,7 +105,7 @@ export function createApp(board, draw) {
   function update() {
     if (!boardData) return;
     if (startOwnButton) startOwnButton.hidden = !boardData.demo;
-    draw(boardData);
+    draw(isWorks ? boardData : { ...boardData, items: boardData.items.slice(0, limit) });
   }
 
   async function save(items, demo = boardData.demo) {
@@ -215,7 +221,7 @@ export function createApp(board, draw) {
   }
 
   function showEditor(item = {}, editing = false) {
-    const filled = boardData.items.length >= 10 && !isWorks && !editing;
+    const filled = !isWorks && !editing && boardData.items.length >= limit;
     const field = (key, label, options = '') => `<label class="field">${label}<input name="${key}" value="${esc(item[key])}" ${options}></label>`;
     const dateLabel = board === 'artists' ? '出道或成立年份' : '发行或上映日期';
     openDialog(`${editing ? '编辑' : '录入'}${name}`, `<form class="entry-form">
@@ -230,7 +236,7 @@ export function createApp(board, draw) {
       ${isWorks ? `<label class="field full">作品简介<textarea name="description" maxlength="3000">${esc(item.description)}</textarea></label>` : ''}
       <label class="field full">我的笔记<textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
       ${isWorks && !editing ? '<label class="field">初始推荐指数（可稍后打分）<input name="initialScore" type="number" min="0" max="10" step="0.1" placeholder="0–10"></label>' : ''}
-      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...boardData.items.map((current, index) => [current.id, unranked ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
+      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...boardData.items.slice(0, limit).map((current, index) => [current.id, unranked ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
       </div><p class="form-error" role="alert" hidden></p><div class="dialog-actions">${actionButton(editing ? '取消' : '返回搜索', editing ? 'detail' : 'add', item.id)}<button class="button primary" type="submit">${editing ? '保存修改' : '加入档案'}</button></div>
       </form>`);
     const form = dialog.querySelector('form');
@@ -257,6 +263,9 @@ export function createApp(board, draw) {
           });
         }
         const replace = data.get('replace');
+        if (!isWorks && !editing && boardData.items.length >= limit && !boardData.items.slice(0, limit).some((current) => current.id === replace)) {
+          throw new Error('请选择当前收藏中要替换的条目。');
+        }
         if (!editing && boardData.items.some((current) => current.id !== replace && (
           current.title.toLowerCase() === saved.title.toLowerCase() && (current.creator || '') === (saved.creator || '') ||
           saved.externalId && current.externalId === saved.externalId && current.source === saved.source
@@ -324,7 +333,7 @@ export function createApp(board, draw) {
     }
   }
 
-  return { start, save, update, get data() { return boardData; }, on: (action, handler) => events.set(action, handler) };
+  return { start, save, update, limit, get data() { return boardData; }, on: (action, handler) => events.set(action, handler) };
 }
 
 export function bindRanking(app, node) {
@@ -336,8 +345,9 @@ export function bindRanking(app, node) {
   async function move(sourceId, targetId) {
     if (sourceId === targetId || sortPending) return;
     const items = [...app.data.items];
-    const from = items.findIndex((item) => item.id === sourceId);
-    const to = items.findIndex((item) => item.id === targetId);
+    const visible = items.slice(0, app.limit);
+    const from = visible.findIndex((item) => item.id === sourceId);
+    const to = visible.findIndex((item) => item.id === targetId);
     if (from < 0 || to < 0) return;
     items.splice(to, 0, ...items.splice(from, 1));
     sortPending = true;
@@ -356,8 +366,11 @@ export function bindRanking(app, node) {
   });
   for (const [action, offset] of [['raise', -1], ['lower', 1]]) {
     app.on(action, async (id) => {
-      const index = app.data.items.findIndex((item) => item.id === id);
-      await move(id, app.data.items[index + offset]?.id);
+      const visible = app.data.items.slice(0, app.limit);
+      const index = visible.findIndex((item) => item.id === id);
+      const target = visible[index + offset];
+      if (index < 0 || !target) return;
+      await move(id, target.id);
       const buttons = [...node.querySelectorAll(`[data-action="${action}"]`)];
       const next = buttons.find((button) => button.dataset.id === id && !button.disabled) ?? node.querySelector('[data-action="edit"]');
       next?.focus({ preventScroll: true });

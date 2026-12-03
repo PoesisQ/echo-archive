@@ -29,15 +29,14 @@
 .poster-add .primary:hover{background:#565c5b}
 .poster-stage{position:relative;isolation:isolate}
 .poster-stage::before{
-  content:"";position:absolute;inset:-20px 0 -23px;z-index:-1;pointer-events:none;
+  content:"";position:absolute;inset:-42px 0 -48px;z-index:-1;pointer-events:none;
   background:linear-gradient(110deg,#bccdc65a,#91adad58 54%,#a5bcbc63),url('../media/night-tide.png') center 48%/cover;
   filter:saturate(.68) brightness(1.14);opacity:.96;
-  /* The alpha slope eases into and out of the visible photo. */
   mask-image:linear-gradient(180deg,
-    transparent 0%,#00000009 3%,#00000027 6%,#00000050 9%,#00000080 12%,
-    #000000af 15%,#000000d8 18%,#000000f6 21%,#000 24% 76%,
-    #000000f6 79%,#000000d8 82%,#000000af 85%,#00000080 88%,#00000050 91%,
-    #00000027 94%,#00000009 97%,transparent 100%);
+    transparent 0%,#00000002 3%,#0000000f 6%,#0000002a 9%,#00000051 12%,#00000080 15%,
+    #000000ae 18%,#000000d5 21%,#000000f0 24%,#000000fd 27%,#000 30% 70%,
+    #000000fd 73%,#000000f0 76%,#000000d5 79%,#000000ae 82%,#00000080 85%,#00000051 88%,
+    #0000002a 91%,#0000000f 94%,#00000002 97%,transparent 100%);
 }
 .poster-window{--fade-left:0px;--fade-right:0px;mask-image:linear-gradient(90deg,transparent 0px,#000 var(--fade-left),#000 calc(100% - var(--fade-right)),transparent 100%)}
 .poster-window.can-left{--fade-left:min(5.5vw,78px)}
@@ -54,7 +53,7 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
 .poster-art::before,.poster-art::after{display:none}
 .poster-art img{pointer-events:none}
 .poster-label{display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;flex:0 1 auto;margin:auto 0 0;padding:0 8px 10px;color:inherit;font-size:clamp(.94rem,1.44vw,1.39rem);line-height:1.08;font-weight:600;letter-spacing:-.022em}
-.poster-empty{color:var(--ink);background:color-mix(in srgb,var(--paper) 94%,transparent);padding:7px 10px;border-radius:2px;max-width:26em}
+.poster-empty{max-width:26em;margin-inline:auto;padding:4px;color:#fff;text-align:center;text-shadow:0 1px 4px #132629,0 0 12px #132629}
 .poster-controls{display:flex;align-items:center;gap:17px;min-height:66px;color:var(--soft)}
 .poster-controls p{font-family:var(--mono);font-size:.76rem;white-space:nowrap}
 .poster-progress{margin-left:auto;width:clamp(70px,15vw,196px);height:2px;background:var(--line);position:relative}
@@ -75,11 +74,14 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
 }
 @media(max-width:680px){
   .poster-page{--poster-width:clamp(149px,46vw,205px);--rail-gutter:16px;--stage-gutter:10px;--stage-padding:12px;--topbar-height:54px}
+  .poster-topbar{width:auto;height:auto;min-height:var(--topbar-height);margin-inline:clamp(12px,4vw,16px);gap:0 8px;flex-wrap:wrap}
+  .poster-nav,.poster-header-tools{gap:clamp(8px,2.5vw,16px)}
+  .poster-header-tools{margin-inline-start:auto}
   .poster-intro{align-items:start;min-height:0;padding:24px 0 14px;flex-direction:column;gap:12px}
   .poster-intro h1{font-size:clamp(3.3rem,12.7vw,5.1rem)}
   .poster-add{flex-flow:row-reverse wrap;justify-content:flex-end}
   .poster-add .button{min-height:38px;padding-inline:13px}
-  .poster-stage::before{inset:-10px 0 -13px}
+  .poster-stage::before{inset:-19px 0 -25px}
   .poster-window.can-left{--fade-left:20px}.poster-window.can-right{--fade-right:34px}
   .poster-controls{min-height:55px;gap:8px}.poster-progress{width:50px}
   .poster-label{padding:0 7px 8px}

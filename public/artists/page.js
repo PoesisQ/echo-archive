@@ -1,4 +1,5 @@
 import { art, bindRanking, createApp, esc, meta, rank, year } from '../app.js';
+import { setMusicSize } from '../music-navigation.js';
 
 const featured = document.querySelector('#featured');
 const ranking = document.querySelector('#ranking');
@@ -8,7 +9,7 @@ let selectedId = '';
 const app = createApp('artists', ({ items }) => {
   const position = Math.max(0, items.findIndex((item) => item.id === selectedId));
   const selected = items[position];
-  count.textContent = `${items.length} / 10 位`;
+  count.textContent = `${items.length} / ${app.limit} 位`;
   featured.innerHTML = selected ? `<article class="artist-feature" aria-label="音乐人画像">
     ${art(selected, 'artist-image', true)}
     <div class="feature-copy">
@@ -29,4 +30,5 @@ app.on('select', (id) => {
   featured.querySelector('button')?.focus({ preventScroll: true });
   featured.scrollIntoView({ block: 'nearest' });
 });
+setMusicSize(app.limit);
 app.start();
