@@ -1,0 +1,355 @@
+[
+  {
+    "id": "work-lain",
+    "title": "玲音",
+    "subtitle": "Serial Experiments Lain",
+    "creator": "中村隆太郎",
+    "genre": "科幻 / 实验动画 / 赛博朋克",
+    "date": "1998-07-06",
+    "image": "/media/work-lain.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/2582",
+    "externalId": "2582",
+    "description": "中学生岩仓玲音收到一封来自已故同学的电子邮件。她沿着讯息进入 Wired，自己的记忆与身份也逐渐变得难以确认。",
+    "note": "适合喜欢早期互联网题材、能享受留白和非线性叙事的观众。",
+    "category": "动画",
+    "history": [
+      {
+        "at": "2026-10-05T20:00:00+08:00",
+        "score": 7.2,
+        "note": "第一次看前几集，对声音设计印象很深。"
+      },
+      {
+        "at": "2026-10-12T20:00:00+08:00",
+        "score": 7.6,
+        "note": "随着 Wired 的规则逐渐展开，更能进入故事。"
+      },
+      {
+        "at": "2026-10-19T20:00:00+08:00",
+        "score": 8.3,
+        "note": "对角色身份的处理比初看时更有意思。"
+      },
+      {
+        "at": "2026-10-26T10:30:00+08:00",
+        "score": 8.5,
+        "note": "打算追完后重看。"
+      },
+      {
+        "at": "2026-10-26T21:15:00+08:00",
+        "score": 8,
+        "note": "中段的叙事密度有些高。"
+      },
+      {
+        "at": "2026-11-02T20:00:00+08:00",
+        "score": 8.7,
+        "note": "看完后回望开篇，发现不少伏笔。"
+      },
+      {
+        "at": "2026-11-09T20:00:00+08:00",
+        "score": 9,
+        "note": "重听配乐，注意到声音与空间的关系。"
+      },
+      {
+        "at": "2026-11-13T20:00:00+08:00",
+        "score": 8.6,
+        "note": "和偏好直线叙事的朋友一起看，调整了推荐分。"
+      },
+      {
+        "at": "2026-11-16T09:20:00+08:00",
+        "score": 9.2,
+        "note": "重看开篇。"
+      },
+      {
+        "at": "2026-11-16T15:20:00+08:00",
+        "score": 8.5,
+        "note": "讨论后考虑了观看门槛。"
+      },
+      {
+        "at": "2026-11-16T22:45:00+08:00",
+        "score": 8.9,
+        "note": "按目标观众重新评估。"
+      },
+      {
+        "at": "2026-11-20T20:00:00+08:00",
+        "score": 9.1,
+        "note": "推荐给对网络身份议题感兴趣的朋友。"
+      },
+      {
+        "at": "2026-11-24T20:00:00+08:00",
+        "score": 8.8,
+        "note": "按一般观众的观影体验调整。"
+      },
+      {
+        "at": "2026-11-28T13:10:00+08:00",
+        "score": 9.2,
+        "note": "重新看了几个段落。"
+      },
+      {
+        "at": "2026-11-28T23:00:00+08:00",
+        "score": 9,
+        "note": "保留对观看门槛的考虑。"
+      },
+      {
+        "at": "2026-12-02T20:00:00+08:00",
+        "score": 9.4,
+        "note": "重看完毕，仍然喜欢它对网络身份的想象。"
+      }
+    ]
+  },
+  {
+    "id": "work-liz",
+    "title": "莉兹与青鸟",
+    "subtitle": "Liz and the Blue Bird",
+    "creator": "山田尚子",
+    "genre": "校园 / 音乐 / 青春",
+    "date": "2018-04-21",
+    "image": "/media/work-liz.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/216371",
+    "externalId": "216371",
+    "description": "伞木希美和铠塚霙在吹奏乐部共同排练一首童话改编的乐曲。临近毕业，两人对关系与未来的理解逐渐显出差异。",
+    "note": "留意脚步、换气与器乐在不同场景里的呼应。",
+    "category": "电影",
+    "history": [
+      {
+        "at": "2026-10-10T20:00:00+08:00",
+        "score": 8.2,
+        "note": "初看。"
+      },
+      {
+        "at": "2026-11-02T20:00:00+08:00",
+        "score": 8.7,
+        "note": "重听配乐。"
+      },
+      {
+        "at": "2026-11-29T20:00:00+08:00",
+        "score": 9.2,
+        "note": "重看排练段落。"
+      }
+    ]
+  },
+  {
+    "id": "work-frieren",
+    "title": "葬送的芙莉莲",
+    "subtitle": "Frieren: Beyond Journey’s End",
+    "creator": "斋藤圭一郎",
+    "genre": "奇幻 / 冒险 / 日常",
+    "date": "2023-09-29",
+    "image": "/media/work-frieren.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/400602",
+    "externalId": "400602",
+    "description": "打倒魔王的旅程早已结束，精灵魔法使芙莉莲在与旧友告别后重新踏上旅途，开始理解同伴曾经分享的短暂时光。",
+    "note": "想看节奏从容的奇幻旅程时可以选它。",
+    "category": "动画",
+    "history": [
+      {
+        "at": "2026-10-19T20:00:00+08:00",
+        "score": 8.3,
+        "note": "初看。"
+      },
+      {
+        "at": "2026-11-12T20:00:00+08:00",
+        "score": 8.9,
+        "note": "决定看完。"
+      },
+      {
+        "at": "2026-11-26T20:00:00+08:00",
+        "score": 8.6,
+        "note": "补记。"
+      }
+    ]
+  },
+  {
+    "id": "work-hollow-knight",
+    "title": "空洞骑士",
+    "subtitle": "Hollow Knight",
+    "creator": "Team Cherry",
+    "genre": "动作 / 探索 / 类银河恶魔城",
+    "date": "2017-02-24",
+    "image": "/media/work-hollow-knight.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/209250",
+    "externalId": "209250",
+    "description": "无名骑士进入衰落的地下王国圣巢，在彼此连通的区域中探索遗迹、获得能力，并拼接王国的过去。",
+    "note": "适合想自己绘制探索路线、愿意反复练习战斗的玩家。",
+    "category": "游戏",
+    "history": [
+      {
+        "at": "2026-10-07T20:00:00+08:00",
+        "score": 7.3,
+        "note": "刚进入圣巢。"
+      },
+      {
+        "at": "2026-11-05T20:00:00+08:00",
+        "score": 8.4,
+        "note": "地图逐渐连通。"
+      },
+      {
+        "at": "2026-11-23T20:00:00+08:00",
+        "score": 8.8,
+        "note": "记录通关感受。"
+      }
+    ]
+  },
+  {
+    "id": "work-yokohama",
+    "title": "横滨购物纪行",
+    "subtitle": "Yokohama Kaidashi Kikō",
+    "creator": "芦奈野仁",
+    "genre": "科幻 / 日常 / 治愈",
+    "date": "1995-08-23",
+    "image": "/media/work-yokohama.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/10617",
+    "externalId": "10617",
+    "description": "海平面上升之后，机器人初濑野阿尔法经营着一家小小的咖啡馆。故事随每次探访、出游和漫长的季节流转缓缓展开。",
+    "note": "很适合分几次慢慢读。",
+    "category": "书籍",
+    "history": [
+      {
+        "at": "2026-10-11T20:00:00+08:00",
+        "score": 8.2,
+        "note": "读完第一册。"
+      },
+      {
+        "at": "2026-10-26T20:00:00+08:00",
+        "score": 8,
+        "note": "尝试分几天继续读。"
+      },
+      {
+        "at": "2026-11-22T20:00:00+08:00",
+        "score": 8.5,
+        "note": "补读后记。"
+      }
+    ]
+  },
+  {
+    "id": "work-edgerunners",
+    "title": "赛博朋克：边缘行者",
+    "subtitle": "Cyberpunk: Edgerunners",
+    "creator": "今石洋之",
+    "genre": "科幻 / 动作 / 赛博朋克",
+    "date": "2022-09-13",
+    "image": "/media/work-edgerunners.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/309311",
+    "externalId": "309311",
+    "description": "夜之城的少年大卫在突如其来的变故之后加入一支边缘行者小队，目睹义体和城市的规则怎样改变每个人的生活。",
+    "note": "篇幅短，叙事和动作场面都很密集。",
+    "category": "动画",
+    "history": [
+      {
+        "at": "2026-10-28T20:00:00+08:00",
+        "score": 8.1,
+        "note": "开始观看。"
+      },
+      {
+        "at": "2026-11-06T20:00:00+08:00",
+        "score": 8.5,
+        "note": "初看结束。"
+      },
+      {
+        "at": "2026-11-28T20:00:00+08:00",
+        "score": 7.9,
+        "note": "按推荐对象重新评分。"
+      }
+    ]
+  },
+  {
+    "id": "work-oddtaxi",
+    "title": "奇巧计程车",
+    "subtitle": "ODDTAXI",
+    "creator": "木下麦",
+    "genre": "悬疑 / 推理 / 群像",
+    "date": "2021-04-05",
+    "image": "/media/work-oddtaxi.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/325285",
+    "externalId": "325285",
+    "description": "出租车司机小户川接待了许多各有秘密的乘客。他们留在车里的对话，渐渐与一桩少女失踪案连在一起。",
+    "note": "适合集中看，零碎的谈话常在后面才有回响。",
+    "category": "动画",
+    "history": [
+      {
+        "at": "2026-10-23T20:00:00+08:00",
+        "score": 7,
+        "note": "刚看完开头。"
+      },
+      {
+        "at": "2026-11-08T20:00:00+08:00",
+        "score": 7.5,
+        "note": "开始注意前后线索。"
+      },
+      {
+        "at": "2026-11-21T20:00:00+08:00",
+        "score": 7.7,
+        "note": "补记结尾感受。"
+      }
+    ]
+  },
+  {
+    "id": "work-brush-up-life",
+    "title": "重启人生",
+    "subtitle": "Brush Up Life",
+    "creator": "水野格、狩山俊辅、松田健斗",
+    "genre": "奇幻 / 喜剧 / 日常",
+    "date": "2023-01-08",
+    "image": "/media/work-brush-up-life.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/407975",
+    "externalId": "407975",
+    "description": "近藤麻美以原来的身份从头再活一遍。她在熟悉的日常里做出不一样的决定，也重新认识了交往多年的朋友。",
+    "note": "喜欢生活对话和友情叙事的观众可能更容易进入。",
+    "category": "剧集",
+    "history": [
+      {
+        "at": "2026-10-17T20:00:00+08:00",
+        "score": 7,
+        "note": "初看。"
+      },
+      {
+        "at": "2026-11-10T20:00:00+08:00",
+        "score": 7.3,
+        "note": "补记。"
+      },
+      {
+        "at": "2026-11-29T20:00:00+08:00",
+        "score": 6.9,
+        "note": "按受众范围调整。"
+      }
+    ]
+  },
+  {
+    "id": "work-bouquet",
+    "title": "花束般的恋爱",
+    "subtitle": "We Made a Beautiful Bouquet",
+    "creator": "土井裕泰",
+    "genre": "爱情 / 剧情 / 日常",
+    "date": "2021-01-29",
+    "image": "/media/work-bouquet.jpg",
+    "source": "Bangumi",
+    "url": "https://bgm.tv/subject/328957",
+    "externalId": "328957",
+    "description": "两名年轻人因为错过末班车而相遇。相似的趣味让他们靠近，工作和生活的变化又改变了两人相处的方式。",
+    "note": "更适合对日常关系的变化感兴趣的观众。",
+    "category": "电影",
+    "history": [
+      {
+        "at": "2026-10-15T20:00:00+08:00",
+        "score": 6.1,
+        "note": "初看。"
+      },
+      {
+        "at": "2026-11-11T20:00:00+08:00",
+        "score": 6.5,
+        "note": "补记。"
+      },
+      {
+        "at": "2026-11-27T20:00:00+08:00",
+        "score": 5.8,
+        "note": "更新推荐分。"
+      }
+    ]
+  }
+]

@@ -1,0 +1,117 @@
+[
+  {
+    "id": "artist-ichiko-aoba",
+    "title": "青葉市子",
+    "creator": "日本",
+    "genre": "Chamber Folk",
+    "date": "2010",
+    "image": "/media/artist-ichiko-aoba.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/ichiko-aoba/344132486",
+    "externalId": "344132486",
+    "subtitle": "Ichiko Aoba"
+  },
+  {
+    "id": "artist-radiohead",
+    "title": "Radiohead",
+    "creator": "英国 · 牛津郡",
+    "genre": "Art Rock",
+    "date": "1985",
+    "image": "/media/artist-radiohead.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/radiohead/657515",
+    "externalId": "657515"
+  },
+  {
+    "id": "artist-nujabes",
+    "title": "Nujabes",
+    "creator": "日本 · 东京",
+    "genre": "Jazz Rap",
+    "date": "",
+    "image": "/media/artist-nujabes.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/nujabes/679712483",
+    "externalId": "679712483",
+    "subtitle": "瀬葉 淳"
+  },
+  {
+    "id": "artist-bjork",
+    "title": "Björk",
+    "creator": "冰岛 · 雷克雅未克",
+    "genre": "Art Pop",
+    "date": "",
+    "image": "/media/artist-bjork.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/bjork/295015",
+    "externalId": "295015"
+  },
+  {
+    "id": "artist-faye-wong",
+    "title": "王菲",
+    "creator": "中国 · 北京",
+    "genre": "Mandopop",
+    "date": "",
+    "image": "/media/artist-faye-wong.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/faye-wong/41760704",
+    "externalId": "41760704",
+    "subtitle": "Faye Wong"
+  },
+  {
+    "id": "artist-weyes-blood",
+    "title": "Weyes Blood",
+    "creator": "美国",
+    "genre": "Baroque Pop",
+    "date": "",
+    "image": "/media/artist-weyes-blood.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/weyes-blood/434780384",
+    "externalId": "434780384",
+    "subtitle": "Natalie Mering"
+  },
+  {
+    "id": "artist-my-bloody-valentine",
+    "title": "my bloody valentine",
+    "creator": "爱尔兰 · 都柏林",
+    "genre": "Shoegaze",
+    "date": "1983",
+    "image": "/media/artist-my-bloody-valentine.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/my-bloody-valentine/206711",
+    "externalId": "206711"
+  },
+  {
+    "id": "artist-beach-house",
+    "title": "Beach House",
+    "creator": "美国 · 巴尔的摩",
+    "genre": "Dream Pop",
+    "date": "2004",
+    "image": "/media/artist-beach-house.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/beach-house/200823564",
+    "externalId": "200823564"
+  },
+  {
+    "id": "artist-hiroshi-yoshimura",
+    "title": "吉村弘",
+    "creator": "日本 · 横滨",
+    "genre": "Ambient",
+    "date": "",
+    "image": "/media/artist-hiroshi-yoshimura.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/hiroshi-yoshimura/1298273067",
+    "externalId": "1298273067",
+    "subtitle": "Hiroshi Yoshimura"
+  },
+  {
+    "id": "artist-sufjan-stevens",
+    "title": "Sufjan Stevens",
+    "creator": "美国 · 底特律",
+    "genre": "Indie Folk",
+    "date": "",
+    "image": "/media/artist-sufjan-stevens.jpg",
+    "source": "Apple Music",
+    "url": "https://music.apple.com/us/artist/sufjan-stevens/4273404",
+    "externalId": "4273404"
+  }
+]

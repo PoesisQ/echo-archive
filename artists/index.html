@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- 音乐人画像和名次优先，添加音乐人为主要操作，目录可切换和编辑。沿用 8 px 间距与蓝灰表面。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在本地整理你的十位最爱音乐人。">
+  <title>音乐人 Top 10 · 回声档案</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./page.js"></script>
+</head>
+<body class="artist-page" data-board="artists">
+  <a class="skip" href="#main">跳到内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="../albums/" aria-label="回声档案首页"><span class="mark" aria-hidden="true"></span><span>回声档案<small>ECHO ARCHIVE</small></span></a>
+      <nav class="site-nav" aria-label="站点导航"><a href="../albums/">专辑榜单</a><a href="../artists/" aria-current="page">音乐人榜</a><a href="../works/">作品指数</a></nav>
+      <button class="local-button" data-action="data"><span aria-hidden="true"></span>本地档案</button>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <div class="page-intro">
+      <div><p class="eyebrow"><span aria-hidden="true"></span> 音乐人收藏</p><h1>Artist <em>Top 10</em></h1><p class="intro-copy">记下值得反复聆听的音乐人与乐队。</p></div>
+      <button class="button primary" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加音乐人</button>
+    </div>
+    <div id="featured" class="featured-slot" aria-live="polite"></div>
+    <section class="directory" id="directory" aria-labelledby="directory-title">
+      <div class="section-head"><div><p class="eyebrow">THE ARTIST INDEX</p><h2 id="directory-title">音乐人目录</h2></div><div class="section-tools"><span id="count" class="record-count"></span><button class="button ghost small" id="manage-button" data-action="manage">编辑排序</button></div></div>
+      <div id="ranking"><p class="empty">正在读取本地榜单…</p></div>
+    </section>
+  </main>
+  <footer class="wrap site-footer"><span>回声档案 <span aria-hidden="true">/</span> ECHO ARCHIVE</span><span>音乐人榜单</span></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
