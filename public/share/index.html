@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="看看朋友收藏的音乐，创建自己的 Top 收藏。">
-  <title>音乐收藏</title>
+  <title>我喜欢的音乐</title>
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./page.js"></script>
@@ -15,18 +15,12 @@
   <a class="skip" href="#main">跳到内容</a>
   <header class="share-header">
     <div class="share-wrap share-topbar">
-      <span class="share-brand">音乐收藏</span>
+      <span class="share-brand">我喜欢的音乐</span>
       <a class="button primary share-create" id="create-collection" href="../b/albums/?limit=10">做我的 Top 10</a>
     </div>
   </header>
   <main class="share-wrap" id="main">
-    <div class="share-heading">
-      <div>
-        <p class="share-kind" id="share-kind" hidden></p>
-        <h1 id="collection-title">音乐收藏</h1>
-      </div>
-      <p class="share-count" id="share-count" hidden></p>
-    </div>
+    <h1 class="share-heading" id="collection-title">音乐收藏</h1>
     <p class="share-status" id="share-status" role="status">正在打开收藏…</p>
     <section class="share-gallery" id="share-gallery" aria-labelledby="collection-title" hidden>
       <ul class="share-list" id="share-items"></ul>

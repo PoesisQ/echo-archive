@@ -1,5 +1,5 @@
-import { localServer } from './runtime.js';
 import { paletteFromPixels } from './b/palette.js';
+import { coverSources, findAlternateCovers } from './share-artwork.js';
 
 // Follow the B layout: Instrument headings, cover-derived cards, ocean texture.
 const paper = '#f3f4f4';
@@ -14,7 +14,8 @@ const bodyWidth = width - 2 * margin;
 const gutter = 15;
 const artInset = 4;
 const footerHeight = 251;
-const artDeadline = 5400;
+const coverTimeout = 4200;
+const coverConcurrency = 8;
 const paletteSample = 48;
 const qrQuietZone = 4;
 const qrModuleSize = 5;
@@ -89,43 +90,44 @@ function writeLines(context, lines, x, y, lineHeight) {
   lines.forEach((line, index) => context.fillText(line, x, y + index * lineHeight));
 }
 
-function artworkSources(item) {
-  const sources = [];
-  if (/^data:image\/(?:jpeg|png|webp|gif|avif);base64,[\w+/=]+$/i.test(item.imageData)) sources.push(item.imageData);
-  if (/^\/media\/[\w.-]+$/.test(item.image) || (localServer && /^\/artwork\/[\w.-]+$/.test(item.image))) {
-    sources.push(new URL(item.image.slice(1), import.meta.url).href);
-  } else if (/^https?:\/\//i.test(item.image)) {
-    sources.push(item.image);
-  }
-  return sources;
-}
-
-function loadImage(source, timeout) {
+function loadImage(source, timeout, signal) {
   return new Promise((resolve) => {
+    if (signal?.aborted) return resolve(null);
     const image = new Image();
     if (/^https?:/i.test(source)) image.crossOrigin = 'anonymous';
     const finish = (result) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
       image.onload = null;
       image.onerror = null;
       if (!result) image.removeAttribute('src');
       resolve(result);
     };
-    const timer = setTimeout(() => finish(null), timeout);
+    const cancel = () => finish(null);
+    const timer = setTimeout(cancel, timeout);
+    signal?.addEventListener('abort', cancel, { once: true });
     image.onload = () => finish(image.naturalWidth && image.naturalHeight ? image : null);
     image.onerror = () => finish(null);
     image.src = source;
   });
 }
 
-async function coverImage(item, deadline) {
-  for (const source of artworkSources(item)) {
-    const timeLeft = deadline - performance.now();
-    if (timeLeft <= 0) break;
-    const image = await loadImage(source, Math.min(timeLeft, 1750));
-    if (image) return image;
+async function coverArtwork(item, displayed, board, read, download, signal) {
+  async function firstReadable(sources) {
+    const pending = Array.from(sources, download);
+    for (const request of pending) {
+      const artwork = read(await request);
+      if (artwork) return artwork;
+    }
+    return null;
   }
-  return null;
+
+  const sources = coverSources(item, displayed);
+  const original = await firstReadable(sources);
+  if (original || signal?.aborted) return original;
+
+  const alternates = await findAlternateCovers(item, board, { signal, exclude: sources }).catch(() => []);
+  return firstReadable(alternates.filter((address) => !sources.has(address)));
 }
 
 function positionCards(items, top) {
@@ -160,7 +162,8 @@ function paintImage(context, image, x, y, drawWidth, drawHeight, focalY = .5) {
 }
 
 function readArtwork(sampler, image, focalY) {
-  if (!image) return { image: null, tone: fallbackTone };
+  if (!image?.complete || !image.naturalWidth || !image.naturalHeight) return null;
+  // A cover can be visible even if its pixels are unavailable to canvas.
   sampler.width = sampler.height = paletteSample;
   const sample = sampler.getContext('2d', { willReadFrequently: true });
   try {
@@ -168,7 +171,7 @@ function readArtwork(sampler, image, focalY) {
     const pixels = sample.getImageData(0, 0, paletteSample, paletteSample).data;
     return { image, tone: paletteFromPixels(pixels) };
   } catch {
-    return { image: null, tone: fallbackTone };
+    return null;
   }
 }
 
@@ -213,7 +216,8 @@ function drawStage(context, wave, top, bottom) {
 
 function drawCard(context, card, artwork, wave, isAlbum) {
   const { item, x, y, cardWidth, cardHeight } = card;
-  const { image, tone } = artwork;
+  const image = artwork?.image;
+  const tone = artwork?.tone ?? fallbackTone;
   const square = cardWidth - 2 * artInset;
   roundedPath(context, x, y + 4, cardWidth, cardHeight, 4);
   context.fillStyle = '#36545526';
@@ -322,13 +326,13 @@ function drawFooter(context, top, board, limit) {
   drawQr(context, rightX, qrY, board, limit);
 }
 
-export async function createSharePoster({ board, limit, name, items }) {
+export async function createSharePoster({ board, limit, name, items }, displayed = new Map(), signal) {
   const isAlbum = board === 'albums';
   if (!isAlbum && board !== 'artists') throw new Error('此收藏暂不支持生成海报。');
   const selectedLimit = ['15', '20', '30'].includes(String(limit)) ? Number(limit) : 10;
   const records = (items ?? []).filter((item) => text(item?.title)).slice(0, selectedLimit);
   if (!records.length) throw new Error('收藏中至少需要一个条目。');
-  const wavePromise = loadImage(new URL('./media/night-tide.png', import.meta.url).href, 1600);
+  const wavePromise = loadImage(new URL('./media/night-tide.png', import.meta.url).href, 1600, signal);
   await Promise.race([
     Promise.allSettled([
       document.fonts?.load('400 108px Instrument'),
@@ -352,24 +356,34 @@ export async function createSharePoster({ board, limit, name, items }) {
   context.fillStyle = paper;
   context.fillRect(0, 0, width, canvas.height);
   const wave = await wavePromise;
+  signal?.throwIfAborted();
   drawStage(context, wave, gridTop - 32, footerY);
   drawHeader(context, isAlbum, selectedLimit, records.length, nameLines);
 
-  const deadline = performance.now() + artDeadline;
   const sampler = document.createElement('canvas');
+  const read = (image) => readArtwork(sampler, image, isAlbum ? .5 : .38);
+  const loaded = layout.cards.map((card) => read(displayed.get(card.item.id)));
+  const downloads = new Map();
+  const download = (address) => {
+    if (!downloads.has(address)) downloads.set(address, loadImage(address, coverTimeout, signal));
+    return downloads.get(address);
+  };
+  let missingCovers = 0;
   let pending = 0;
-  await Promise.all(Array.from({ length: Math.min(layout.cards.length, 5) }, async () => {
-    while (pending < layout.cards.length) {
-      const card = layout.cards[pending++];
-      const image = await coverImage(card.item, deadline);
-      const artwork = readArtwork(sampler, image, isAlbum ? .5 : .38);
+  await Promise.all(Array.from({ length: Math.min(layout.cards.length, coverConcurrency) }, async () => {
+    while (!signal?.aborted && pending < layout.cards.length) {
+      const index = pending++;
+      const card = layout.cards[index];
+      const artwork = loaded[index] || await coverArtwork(card.item, displayed.get(card.item.id), board, read, download, signal);
+      if (!artwork) missingCovers += 1;
       drawCard(context, card, artwork, wave, isAlbum);
     }
   }));
 
+  signal?.throwIfAborted();
   drawFooter(context, footerY, board, selectedLimit);
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('无法导出海报图片。')), 'image/jpeg', .92);
+    canvas.toBlob((blob) => blob ? resolve({ blob, missingCovers }) : reject(new Error('无法导出海报图片。')), 'image/jpeg', .92);
   });
 }

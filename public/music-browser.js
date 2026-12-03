@@ -33,19 +33,21 @@ function safeUrl(value) {
   }
 }
 
-async function json(url, timeout = 7_000) {
-  const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(timeout) });
+async function json(url, timeout = 7_000, signal) {
+  const timer = AbortSignal.timeout(timeout);
+  const response = await fetch(url, { credentials: 'omit', signal: signal ? AbortSignal.any([timer, signal]) : timer });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
-async function musicBrainz(url) {
+async function musicBrainz(url, signal) {
+  signal?.throwIfAborted();
   const now = Date.now();
   const delay = Math.max(0, nextMusicBrainzRequest - now);
   if (delay > 3_000) throw new Error('MusicBrainz rate limit');
   nextMusicBrainzRequest = now + delay + 1_100;
   if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-  return json(url);
+  return json(url, 7_000, signal);
 }
 
 function sourceLink(source, artist, query) {
@@ -164,10 +166,10 @@ function storefront(query) {
   return 'US';
 }
 
-async function appleSearch(artist, query) {
+async function appleSearch(artist, query, { signal, timeout, limit = 12 } = {}) {
   const data = await json(endpoint('https://itunes.apple.com/search', {
-    term: query, country: storefront(query), media: 'music', entity: artist ? 'musicArtist' : 'album', limit: 12,
-  }));
+    term: query, country: storefront(query), media: 'music', entity: artist ? 'musicArtist' : 'album', limit,
+  }), timeout, signal);
   return (data.results || []).map((result) => appleItem(result, artist)).filter(Boolean);
 }
 
@@ -249,8 +251,8 @@ async function audioDbSearch(artist, query, discover) {
   return audioDb('searchalbum.php', { s: query }, false);
 }
 
-async function audiusSearch(artist, query) {
-  const data = await json(endpoint(audiusApi + (artist ? 'users/search' : 'search/full'), { query, limit: 10 }), 4_500);
+async function audiusSearch(artist, query, { signal, timeout = 4_500 } = {}) {
+  const data = await json(endpoint(audiusApi + (artist ? 'users/search' : 'search/full'), { query, limit: 10 }), timeout, signal);
   const rows = artist ? data.data : data.data?.albums;
   return (rows || []).map((row) => audiusItem(row, artist)).filter(Boolean);
 }
@@ -333,6 +335,96 @@ function normalized(value) {
 
 const itemNames = (item) => [item.title, ...(item.aliases || [])].map(normalized).filter(Boolean);
 const creditNames = (item) => [item.creator, ...(item.creatorAliases || [])].map(normalized).filter(Boolean);
+
+function exactAlbum(choices, item, accept, artistId = '') {
+  const artist = normalized(item.creator);
+  const title = normalized(item.title);
+  const year = text(item.date).match(/^\d{4}/)?.[0];
+  const weight = (choice) => Number(Boolean(year && choice.date.startsWith(year)));
+  return choices.filter((choice) => choice.image && accept(choice.image) && itemNames(choice).includes(title)
+    && (artistId ? choice.appleArtistId === artistId : creditNames(choice).includes(artist)))
+    .sort((left, right) => weight(right) - weight(left))
+    .slice(0, 2);
+}
+
+async function firstArtwork(tasks) {
+  return Promise.any(tasks.map(async (task) => {
+    const results = await task;
+    if (!results.length) throw new Error('No exact artwork match');
+    return results;
+  })).catch(() => []);
+}
+
+async function appleArtistAlbums(item, signal, accept) {
+  const artists = await appleSearch(true, item.creator, { signal, timeout: 2_200 });
+  const names = artists.filter((entry) => itemNames(entry).includes(normalized(item.creator)));
+  const spelling = (value) => value.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
+  const original = spelling(item.creator);
+  names.sort((left, right) => Number(spelling(right.title) === original) - Number(spelling(left.title) === original));
+  const ids = [...new Set(names.map((entry) => entry.appleArtistId))].slice(0, 3);
+  if (!ids.length) return [];
+  const data = await json(endpoint('https://itunes.apple.com/lookup', {
+    id: ids.join(','), country: storefront(`${item.creator} ${item.title}`), entity: 'album', limit: 120,
+  }), 2_400, signal);
+  const albums = (data.results || []).map((entry) => appleItem(entry, false)).filter(Boolean);
+  const matches = ids.map((id) => exactAlbum(albums, item, accept, id)).filter((entries) => entries.length);
+  if (matches.length === 1) return matches[0];
+  const year = text(item.date).match(/^\d{4}/)?.[0];
+  const contemporary = matches.map((entries) => entries.filter((entry) => year && entry.date.startsWith(year)))
+    .filter((entries) => entries.length);
+  return contemporary.length === 1 ? contemporary[0] : [];
+}
+
+async function appleAlbumArtwork(item, signal, accept) {
+  const search = appleSearch(false, `${item.creator} ${item.title}`, { signal, timeout: 2_200, limit: 18 })
+    .then((results) => exactAlbum(results, item, accept));
+  if (normalized(item.title).length <= 4) return firstArtwork([search, appleArtistAlbums(item, signal, accept)]);
+  const exact = await search.catch(() => []);
+  return exact.length ? exact : appleArtistAlbums(item, signal, accept);
+}
+
+async function brainzAlbumArtwork(item, signal, accept) {
+  const quoted = (value) => `"${value.replace(/["\\]/g, '\\$&')}"`;
+  const query = `releasegroup:${quoted(item.title)} AND artist:${quoted(item.creator)}`;
+  const data = await musicBrainz(endpoint('https://musicbrainz.org/ws/2/release-group', { fmt: 'json', query, limit: 8 }), signal);
+  return exactAlbum((data['release-groups'] || []).map((entry) => brainzItem(entry, 'release-group')).filter(Boolean), item, accept);
+}
+
+async function wikiArtistArtwork(title, signal) {
+  const country = storefront(title);
+  const lang = country === 'JP' ? 'ja' : country === 'TW' ? 'zh' : 'en';
+  const data = await json(endpoint(`https://${lang}.wikipedia.org/w/api.php`, {
+    action: 'query', titles: title, redirects: 1, format: 'json', formatversion: 2, origin: '*',
+    prop: 'pageimages|description|pageprops', piprop: 'thumbnail', pithumbsize: 600, pilicense: 'free',
+  }), 2_800, signal);
+  const query = data.query;
+  const page = query?.pages?.length === 1 ? query.pages[0] : null;
+  const music = /music|singer|songwriter|composer|band|rapper|disc jockey|\bDJ\b|歌手|音樂|音乐|音楽|樂隊|乐队|樂團|乐团|作曲|バンド|ミュージシャン/iu;
+  if (!page || page.missing || Object.hasOwn(page.pageprops || {}, 'disambiguation') || !music.test(page.description || '')) return [];
+  const sameName = normalized(page.title) === normalized(title) || query.redirects?.some((redirect) =>
+    normalized(redirect.from) === normalized(title) && normalized(redirect.to) === normalized(page.title));
+  const image = safeUrl(page.thumbnail?.source);
+  if (!sameName || !image || new URL(image).hostname !== 'upload.wikimedia.org') return [];
+  return [{ image }];
+}
+
+export async function findCatalogArtwork({ type, title, creator, date, signal, accept = () => true }) {
+  const identity = { title: text(title).slice(0, 240), creator: text(creator).slice(0, 160), date: text(date) };
+  if (!normalized(identity.title) || signal?.aborted) return [];
+  if (type === 'artist') {
+    const verified = audiusSearch(true, identity.title, { signal, timeout: 2_600 }).then((entries) => {
+      const matches = entries.filter((entry) => entry.verified && itemNames(entry).includes(normalized(identity.title)));
+      return new Set(matches.map((entry) => entry.externalId)).size === 1 ? matches.filter((entry) => entry.image) : [];
+    });
+    const sources = await Promise.allSettled([verified, wikiArtistArtwork(identity.title, signal)]);
+    return sources.flatMap((result) => result.status === 'fulfilled' ? result.value.map((item) => item.image).filter(accept) : []);
+  }
+  if (!normalized(identity.creator)) return [];
+  const apple = await appleAlbumArtwork(identity, signal, accept).catch(() => []);
+  if (apple.length) return apple.map((item) => item.image);
+  const archives = await brainzAlbumArtwork(identity, signal, accept).catch(() => []);
+  return archives.map((item) => item.image);
+}
 
 function sameItem(left, right, artist) {
   if (left.verified === false || right.verified === false) return false;
