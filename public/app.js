@@ -81,7 +81,7 @@ function actionButton(text, action, id = '', classes = 'small') {
 
 function musicLimit(search = window.location.search) {
   const value = new URLSearchParams(search).get('limit');
-  return value === '15' || value === '20' ? Number(value) : 10;
+  return ['15', '20', '30'].includes(value) ? Number(value) : 10;
 }
 
 export function createApp(board, draw) {
