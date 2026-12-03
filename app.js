@@ -1,6 +1,6 @@
 import { localServer } from './runtime.js';
-import { browserStore } from './browser-store.js?v=4';
-import { albumItemsAtLimit, albumSelectionSizes, normalizeAlbumSelections } from './album-selection.js';
+import { browserStore } from './browser-store.js?v=5';
+import { musicItemsAtLimit, musicSelectionField, musicSelectionSizes, normalizeMusicSelections } from './album-selection.js?v=5';
 
 export const dialog = document.querySelector('#dialog');
 export const categories = ['动画', '电影', '书籍', '游戏', '音乐', '剧集', '其他'];
@@ -88,12 +88,12 @@ function musicLimit(search = window.location.search) {
 export function createApp(board, draw) {
   const name = { albums: '专辑', artists: '音乐人', works: '作品' }[board];
   const isWorks = board === 'works';
-  const isAlbum = board === 'albums';
+  const selectionField = musicSelectionField(board);
   const limit = isWorks ? null : musicLimit();
   const unranked = document.body.classList.contains('poster-page');
   const startOwnButton = document.querySelector('#start-own');
   const shareButton = document.querySelector('#share-music');
-  const albumPickerButton = document.querySelector('#pick-albums');
+  const pickerButton = document.querySelector('#pick-music, #pick-albums');
   const api = `/api/boards/${board}`;
   const loadSeed = () => request(new URL(`./data/${board}.json`, import.meta.url));
   const storage = localServer ? {
@@ -108,16 +108,15 @@ export function createApp(board, draw) {
 
   function itemsInView() {
     if (!boardData) return [];
-    if (isAlbum) return albumItemsAtLimit(boardData, limit);
-    return isWorks ? boardData.items : boardData.items.slice(0, limit);
+    return isWorks ? boardData.items : musicItemsAtLimit(boardData, limit, board);
   }
 
-  function canPickAlbums() {
-    return isAlbum && albumSelectionSizes.includes(limit) && (boardData?.items.length ?? 0) > limit;
+  function canPickMusic() {
+    return Boolean(selectionField) && musicSelectionSizes.includes(limit) && (boardData?.items.length ?? 0) > limit;
   }
 
-  function hasAlbumSelection() {
-    return canPickAlbums() && Array.isArray(boardData.albumSelections?.[limit]);
+  function hasMusicSelection() {
+    return canPickMusic() && Array.isArray(boardData[selectionField]?.[limit]);
   }
 
   function update() {
@@ -125,19 +124,19 @@ export function createApp(board, draw) {
     const items = itemsInView();
     if (startOwnButton) startOwnButton.hidden = !boardData.demo;
     if (shareButton) shareButton.hidden = items.length === 0;
-    if (albumPickerButton) {
-      albumPickerButton.hidden = !canPickAlbums();
-      albumPickerButton.textContent = `挑选 Top ${limit}`;
+    if (pickerButton) {
+      pickerButton.hidden = !canPickMusic();
+      pickerButton.textContent = `挑选 Top ${limit}`;
     }
     draw(isWorks ? boardData : { ...boardData, items });
   }
 
-  async function save(items, demo = boardData.demo, albumSelections = boardData.albumSelections) {
+  async function save(items, demo = boardData.demo, selections = boardData[selectionField]) {
     if (pending) throw new Error('正在保存，请稍后再试。');
     pending = true;
     try {
       const input = { revision: boardData.revision, demo, items };
-      if (isAlbum && albumSelections) input.albumSelections = albumSelections;
+      if (selectionField && selections) input[selectionField] = selections;
       boardData = await storage.write(input, boardData);
       update();
       return boardData;
@@ -146,23 +145,24 @@ export function createApp(board, draw) {
     }
   }
 
-  async function saveAlbumSelection(ids) {
-    if (!canPickAlbums()) throw new Error('当前档位已可显示全部专辑。');
-    const selections = normalizeAlbumSelections({ ...boardData.albumSelections, [limit]: ids }, boardData.items);
+  async function saveMusicSelection(ids) {
+    if (!canPickMusic()) throw new Error(`当前档位已可显示全部${name}。`);
+    const selections = normalizeMusicSelections({ ...boardData[selectionField], [limit]: ids }, boardData.items);
     if (!Array.isArray(ids) || !selections[limit] || selections[limit].length !== ids.length) {
-      throw new Error('有选中的专辑已经变动，请关闭窗口后重新挑选。');
+      throw new Error(`有选中的${name}已经变动，请关闭窗口后重新挑选。`);
     }
     await save(boardData.items, boardData.demo, selections);
   }
 
-  async function showAlbumPicker() {
-    if (!canPickAlbums()) return;
-    const { openAlbumPicker } = await import('./album-picker.js?v=4');
-    openAlbumPicker({
+  async function showMusicPicker() {
+    if (!canPickMusic()) return;
+    const { openMusicPicker } = await import('./album-picker.js?v=5');
+    openMusicPicker({
+      board,
       items: boardData.items,
       selectedIds: itemsInView().map(({ id }) => id),
       limit,
-      save: saveAlbumSelection,
+      save: saveMusicSelection,
     });
   }
 
@@ -268,7 +268,7 @@ export function createApp(board, draw) {
 
   function showEditor(item = {}, editing = false) {
     const visible = itemsInView();
-    const customSelection = hasAlbumSelection();
+    const customSelection = hasMusicSelection();
     let replacements = [];
     if (!isWorks && !editing) {
       if (visible.length >= limit) replacements = visible;
@@ -328,7 +328,7 @@ export function createApp(board, draw) {
           saved.history = initial === '' ? [] : [{ at: new Date().toISOString(), score: Number(initial), note: '' }];
         }
         const targetId = editing ? item.id : replace;
-        let selections = boardData.albumSelections;
+        let selections = boardData[selectionField];
         if (customSelection && !editing) {
           const ids = visible.map((current) => current.id === targetId ? saved.id : current.id);
           if (ids.length < limit && !ids.includes(saved.id)) ids.push(saved.id);
@@ -355,7 +355,7 @@ export function createApp(board, draw) {
     'confirm-remove': (_, item) => removeItem(item), close: () => dialog.close(),
     data: showData, 'clear-demo': () => clearDemo(), 'confirm-clear': () => confirmClear(), export: exportData,
     'start-own': () => clearDemo(true), 'confirm-start-own': () => confirmClear(true),
-    'pick-albums': showAlbumPicker,
+    'pick-music': showMusicPicker, 'pick-albums': showMusicPicker,
   };
 
   document.addEventListener('click', async (event) => {
@@ -395,7 +395,7 @@ export function createApp(board, draw) {
   }
 
   return {
-    start, save, update, limit, saveAlbumSelection, hasAlbumSelection,
+    start, save, update, limit, saveMusicSelection, hasMusicSelection,
     get data() { return boardData; },
     get visibleItems() { return itemsInView(); },
     on: (action, handler) => events.set(action, handler),
@@ -416,10 +416,10 @@ export function bindRanking(app, node) {
     if (from < 0 || to < 0) return;
     sortPending = true;
     try {
-      if (app.hasAlbumSelection()) {
+      if (app.hasMusicSelection()) {
         const ids = visible.map(({ id }) => id);
         ids.splice(to, 0, ...ids.splice(from, 1));
-        await app.saveAlbumSelection(ids);
+        await app.saveMusicSelection(ids);
       } else {
         const items = [...app.data.items];
         items.splice(to, 0, ...items.splice(from, 1));
