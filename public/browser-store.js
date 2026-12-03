@@ -1,4 +1,4 @@
-import { normalizeAlbumSelections } from './album-selection.js';
+import { musicSelectionField, normalizeMusicSelections } from './album-selection.js?v=5';
 
 const maxArtwork = 10 * 1024 * 1024;
 const formats = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
@@ -156,12 +156,13 @@ export function browserStore(board, loadSeed) {
           transaction.abort();
           return;
         }
-        if (board === 'albums') {
+        const selectionField = musicSelectionField(board);
+        if (selectionField) {
           const selections = {
-            ...normalizeAlbumSelections(request.result?.albumSelections, items),
-            ...normalizeAlbumSelections(input.albumSelections, items),
+            ...normalizeMusicSelections(request.result?.[selectionField], items),
+            ...normalizeMusicSelections(input[selectionField], items),
           };
-          if (Object.keys(selections).length) next.albumSelections = selections;
+          if (Object.keys(selections).length) next[selectionField] = selections;
         }
         records.put(next, board);
       };

@@ -1,22 +1,32 @@
-import { art, dialog, esc, openDialog } from './app.js?v=4';
+import { art, dialog, esc, openDialog } from './app.js?v=5';
 
-// Cover choices lead. The count and clearing support the single save action, using the shared panel and accent.
+// Artwork choices lead. The count and clearing support the single save action, using the shared panel and accent.
 const trace = `<svg class="album-picker-trace" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
   <path pathLength="100" vector-effect="non-scaling-stroke" d="M50 2H94Q98 2 98 6V94Q98 98 94 98H6Q2 98 2 94V6Q2 2 6 2H50Z"/>
 </svg>`;
 
-export function openAlbumPicker({ items, selectedIds = [], limit, save }) {
-  const albums = new Map(items.map((item) => [String(item.id), item]));
-  const selected = new Set(Array.from(new Set(selectedIds.map(String))).filter((id) => albums.has(id)).slice(0, limit));
-  const intro = albums.size < limit ? `收藏目前只有 ${albums.size} 张，补足 ${limit} 张后可以保存。` : '点选或取消封面，按选择顺序保存。';
+export function openAlbumPicker(options) {
+  return openMusicPicker({ ...options, board: 'albums' });
+}
 
-  openDialog(`挑选 Top ${limit} 专辑`, `<form class="album-picker">
+export function openMusicPicker({ board, items, selectedIds = [], limit, save }) {
+  const isArtist = board === 'artists';
+  const name = isArtist ? '音乐人' : '专辑';
+  const unit = isArtist ? '位' : '张';
+  const imageName = isArtist ? '头像' : '封面';
+  const records = new Map(items.map((item) => [String(item.id), item]));
+  const selected = new Set(Array.from(new Set(selectedIds.map(String))).filter((id) => records.has(id)).slice(0, limit));
+  const intro = records.size < limit
+    ? `收藏目前只有 ${records.size} ${unit}，补足 ${limit} ${unit}后可以保存。`
+    : `点选或取消${imageName}，按选择顺序保存。`;
+
+  openDialog(`挑选 Top ${limit} ${name}`, `<form class="album-picker">
     <div class="album-picker-bar">
       <div><p class="album-picker-count" role="status" aria-atomic="true"></p><p class="album-picker-hint" role="status"></p></div>
       <button class="button ghost small" data-picker-clear type="button">清空选择</button>
     </div>
-    <ul class="album-picker-grid" aria-label="可选专辑">${[...albums].map(([id, item]) => {
-      const label = [item.title, item.creator].filter(Boolean).join(' · ');
+    <ul class="album-picker-grid" aria-label="可选${name}">${[...records].map(([id, item]) => {
+      const label = [item.title, isArtist ? item.subtitle || item.creator : item.creator].filter(Boolean).join(' · ');
       return `<li><button class="album-picker-tile" type="button" data-picker-id="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="${selected.has(id)}">
         ${art(item, 'album-picker-art')}
         <span class="album-picker-cover-name" aria-hidden="true">${esc(item.title)}</span>
@@ -69,7 +79,7 @@ export function openAlbumPicker({ items, selectedIds = [], limit, save }) {
     if (selected.has(id)) selected.delete(id);
     else {
       if (selected.size >= limit) {
-        update(`已选满 ${limit} 张，请先取消一张。`);
+        update(`已选满 ${limit} ${unit}，请先取消一${unit}。`);
         return;
       }
       selected.add(id);
@@ -111,7 +121,7 @@ export function openAlbumPicker({ items, selectedIds = [], limit, save }) {
     error.hidden = true;
     update();
     try {
-      await save([...selected].map((id) => albums.get(id).id));
+      await save([...selected].map((id) => records.get(id).id));
       if (form.isConnected && dialog.open) dialog.close();
     } catch (problem) {
       if (form.isConnected) {

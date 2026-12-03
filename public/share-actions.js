@@ -1,4 +1,4 @@
-import { dialog, openDialog } from './app.js?v=4';
+import { dialog, openDialog } from './app.js?v=5';
 
 export function bindMusicShare(app, board) {
   app.on('share-music', () => {

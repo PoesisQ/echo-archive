@@ -32,6 +32,10 @@
 }
 
 .album-picker {
+  --trace-draw: 550ms;
+  --trace-hold: 400ms;
+  --trace-settle: 190ms;
+  --trace-settle-delay: calc(var(--trace-draw) + var(--trace-hold));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -155,15 +159,15 @@
 .album-picker-trace path { stroke-dasharray: 100; stroke-dashoffset: 100; }
 
 .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace {
-  animation: album-picker-settle 190ms ease-out 550ms both;
+  animation: album-picker-settle var(--trace-settle) ease-out var(--trace-settle-delay) both;
 }
 
 .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace path {
-  animation: album-picker-perimeter 550ms linear forwards;
+  animation: album-picker-perimeter var(--trace-draw) linear forwards;
 }
 
 .album-picker-tile[aria-pressed='true'][data-tracing]::after {
-  animation: album-picker-keyline 740ms ease-out both;
+  animation: album-picker-keyline var(--trace-settle) ease-out var(--trace-settle-delay) both;
 }
 
 .album-picker-check {
@@ -211,8 +215,8 @@
 }
 
 @keyframes album-picker-keyline {
-  0%, 73% { opacity: 0; }
-  100% { opacity: 1; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
