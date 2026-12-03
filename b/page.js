@@ -50,16 +50,28 @@ previous.addEventListener('click', () => scrollGroup(-1));
 next.addEventListener('click', () => scrollGroup(1));
 rail.addEventListener('scroll', showPosition, { passive: true });
 new ResizeObserver(showPosition).observe(rail);
-rail.addEventListener('keydown', (event) => {
-  const directions = { ArrowLeft: -1, ArrowRight: 1 };
-  if (event.key in directions) {
+document.addEventListener('keydown', (event) => {
+  const { key } = event;
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (document.querySelector('dialog[open]') || rail.scrollWidth - rail.clientWidth < 2) return;
+
+  const target = event.target instanceof Element ? event.target : document.activeElement;
+  const arrowWidget = 'input, select, textarea, audio[controls], video[controls], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="combobox"]';
+  if (target?.isContentEditable || target?.closest(arrowWidget)) return;
+
+  if (key === 'Home' || key === 'End') {
+    if (!rail.contains(target)) return;
     event.preventDefault();
-    scrollGroup(directions[event.key]);
+    rail.scrollTo({ left: key === 'Home' ? 0 : rail.scrollWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    return;
   }
-  if (event.key === 'Home' || event.key === 'End') {
-    event.preventDefault();
-    rail.scrollTo({ left: event.key === 'Home' ? 0 : rail.scrollWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-  }
+
+  const control = key === 'ArrowLeft' ? previous : next;
+  if (control.disabled || nav.hidden) return;
+
+  event.preventDefault();
+  control.click();
 });
 
 let drag;
@@ -113,33 +125,37 @@ async function animateDetail(pair, start) {
   const infoBounds = info.getBoundingClientRect();
   const startTransform = `translate(${start.left - end.left}px, ${start.top - end.top}px) scale(${start.width / end.width}, ${start.height / end.height})`;
   const slideDistance = end.left - infoBounds.left;
-  const motion = { animation: null };
+  const flightDuration = 410;
+  const overlap = 78;
   const easing = 'cubic-bezier(.2,.73,.22,1)';
+  const startTime = document.timeline.currentTime;
+  const motion = [
+    front.animate([{ transform: startTransform }, { transform: 'none' }], { duration: flightDuration, easing, fill: 'backwards' }),
+    info.animate([
+      { transform: `translateX(${slideDistance}px) scale(.91)`, opacity: 0, visibility: 'hidden', filter: 'blur(3px)', boxShadow: '0 8px 17px #02070c55' },
+      { transform: 'none', opacity: 1, visibility: 'visible', filter: 'none', boxShadow: '0 16px 38px #02070c75' },
+    ], { duration: 360, delay: flightDuration - overlap, easing, fill: 'backwards' }),
+  ];
+  if (startTime !== null) for (const animation of motion) animation.startTime = startTime;
   detailMotion = motion;
-  pair.classList.add('poster-flipping');
   actions.inert = true;
   try {
-    motion.animation = front.animate([{ transform: startTransform }, { transform: 'none' }], { duration: 410, easing, fill: 'backwards' });
-    await motion.animation.finished;
-    if (detailMotion !== motion || !detail.open || !pair.isConnected) return;
-    motion.animation = info.animate([
-      { transform: `translateX(${slideDistance}px) scale(.91)`, opacity: .65, filter: 'blur(3px)', boxShadow: '0 8px 17px #02070c55' },
-      { transform: 'none', opacity: 1, filter: 'none', boxShadow: '0 16px 38px #02070c75' },
-    ], { duration: 360, easing, fill: 'backwards' });
-    pair.classList.remove('poster-flipping');
-    await motion.animation.finished;
+    await Promise.all(motion.map((animation) => animation.finished));
   } catch (error) {
     if (error.name !== 'AbortError') throw error;
   } finally {
-    pair.classList.remove('poster-flipping');
     actions.inert = false;
     if (detailMotion === motion) detailMotion = undefined;
   }
 }
 
+function cancelDetailMotion() {
+  detailMotion?.forEach((animation) => animation.cancel());
+}
+
 app.on('poster', (_id, item, card) => {
   if (detail.open) return;
-  detailMotion?.animation?.cancel();
+  cancelDetailMotion();
   opener = card;
   const start = card.getBoundingClientRect();
   const origin = isAlbum ? item.creator : item.subtitle || item.creator;
@@ -169,12 +185,12 @@ detail.addEventListener('click', (event) => {
 });
 detail.addEventListener('close', () => {
   if (detail.open) return;
-  detailMotion?.animation?.cancel();
+  cancelDetailMotion();
   if (!document.querySelector('#dialog').open) opener?.focus({ preventScroll: true });
 });
 
 reducedMotion.addEventListener('change', ({ matches }) => {
-  if (matches) detailMotion?.animation?.cancel();
+  if (matches) cancelDetailMotion();
 });
 
 app.start();

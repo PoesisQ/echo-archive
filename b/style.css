@@ -3,16 +3,19 @@
   --rail-gutter:max(clamp(20px,5vw,70px),calc((100vw - 1312px) / 2));
   --stage-gutter:max(clamp(14px,2.35vw,36px),calc((100vw - 1440px) / 2));
   --stage-padding:clamp(13px,2.05vh,21px);--rail-gap:clamp(11px,1vw,16px);
-  --poster-width:clamp(174px,min(20.3vw,29vh),288px);--art-inset:4px;
+  --poster-width:clamp(174px,min(20.3vw,29vh),288px);--art-inset:4px;--topbar-height:58px;
 }
 .poster-page::before{background:radial-gradient(ellipse at 42% -9%,#ffffffa8,transparent 74%)}
 .poster-wrap{width:calc(100% - 2 * var(--rail-gutter));margin-inline:auto}
 .poster-header{border-bottom:1px solid var(--line)}
-.poster-topbar{display:flex;align-items:center;justify-content:space-between;width:auto;margin-inline:clamp(16px,3vw,32px);height:58px;gap:20px}
+.poster-topbar{display:flex;align-items:center;justify-content:space-between;width:auto;margin-inline:clamp(16px,3vw,32px);height:var(--topbar-height);gap:20px}
 .poster-nav,.poster-header-tools{display:flex;align-items:center;gap:clamp(14px,2.4vw,30px);white-space:nowrap}
+.poster-topbar :is(a,.local-button),.poster-add .button,.poster-empty{
+  font:400 .875rem/1.4 var(--music-ui);letter-spacing:.035em;
+}
 .poster-topbar :is(a,.local-button){
   display:inline-flex;align-items:center;min-height:42px;padding:0;border:0;color:var(--soft);
-  font:400 .875rem/1 var(--music-ui);letter-spacing:.035em;text-decoration:none;
+  text-decoration:none;
 }
 .poster-topbar :is(a:hover,.local-button:hover,[aria-current=page]){color:var(--ink)}
 .poster-topbar [aria-current=page]{color:#232827}
@@ -22,14 +25,19 @@
 .poster-add{display:flex;align-items:center;gap:8px;margin-bottom:1px}
 .poster-add .ghost{border-color:transparent;color:var(--soft)}
 .poster-add .ghost:hover{border-color:var(--line);color:var(--ink)}
-.poster-add .primary{min-height:42px;padding:8px 18px;border:0;border-radius:999px;background:#6a706f;color:#fff;font-family:var(--music-ui);font-weight:400}
+.poster-add .primary{min-height:42px;padding:8px 18px;border:0;border-radius:999px;background:#6a706f;color:#fff}
 .poster-add .primary:hover{background:#565c5b}
 .poster-stage{position:relative;isolation:isolate}
 .poster-stage::before{
-  content:"";position:absolute;inset:-20px 0 -21px;z-index:-1;pointer-events:none;
-  background:linear-gradient(110deg,#c9d4d27a,#9eaaaa65 54%,#b5c0bd89),url('../media/night-tide.png') center 48%/cover;
-  filter:saturate(.28) brightness(1.33) contrast(.9);opacity:.96;
-  mask-image:linear-gradient(180deg,transparent,#000 16%,#000 83%,transparent);
+  content:"";position:absolute;inset:-20px 0 -23px;z-index:-1;pointer-events:none;
+  background:linear-gradient(110deg,#bccdc65a,#91adad58 54%,#a5bcbc63),url('../media/night-tide.png') center 48%/cover;
+  filter:saturate(.68) brightness(1.14);opacity:.96;
+  /* The alpha slope eases into and out of the visible photo. */
+  mask-image:linear-gradient(180deg,
+    transparent 0%,#00000009 3%,#00000027 6%,#00000050 9%,#00000080 12%,
+    #000000af 15%,#000000d8 18%,#000000f6 21%,#000 24% 76%,
+    #000000f6 79%,#000000d8 82%,#000000af 85%,#00000080 88%,#00000050 91%,
+    #00000027 94%,#00000009 97%,transparent 100%);
 }
 .poster-window{--fade-left:0px;--fade-right:0px;mask-image:linear-gradient(90deg,transparent 0px,#000 var(--fade-left),#000 calc(100% - var(--fade-right)),transparent 100%)}
 .poster-window.can-left{--fade-left:min(5.5vw,78px)}
@@ -46,7 +54,7 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
 .poster-art::before,.poster-art::after{display:none}
 .poster-art img{pointer-events:none}
 .poster-label{display:-webkit-box;overflow:hidden;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;flex:0 1 auto;margin:auto 0 0;padding:0 8px 10px;color:inherit;font-size:clamp(.94rem,1.44vw,1.39rem);line-height:1.08;font-weight:600;letter-spacing:-.022em}
-.poster-empty{color:var(--ink);background:var(--paper);padding:8px 12px;line-height:1.6;max-width:26em}
+.poster-empty{color:var(--ink);background:color-mix(in srgb,var(--paper) 94%,transparent);padding:7px 10px;border-radius:2px;max-width:26em}
 .poster-controls{display:flex;align-items:center;gap:17px;min-height:66px;color:var(--soft)}
 .poster-controls p{font-family:var(--mono);font-size:.76rem;white-space:nowrap}
 .poster-progress{margin-left:auto;width:clamp(70px,15vw,196px);height:2px;background:var(--line);position:relative}
@@ -58,13 +66,19 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
 .poster-arrow-separator{font-size:1rem;color:#7b8381}
 .poster-controls:not(:has(.poster-nav-controls:not([hidden]))) .poster-progress{visibility:hidden}
 @media(hover:hover){button.poster-card:hover{transform:translateY(-5px);box-shadow:0 15px 26px #111b1b59}}
+@media(min-width:900px) and (min-height:920px){
+  .poster-page > main{display:flex;flex-direction:column;min-height:calc(100svh - var(--topbar-height) - 1px)}
+  .poster-page > main > *{flex:none}
+  .poster-page > main::before,.poster-page > main::after{content:"";flex-basis:0}
+  .poster-page > main::before{flex-grow:.32}
+  .poster-page > main::after{flex-grow:.68}
+}
 @media(max-width:680px){
-  .poster-page{--poster-width:clamp(149px,46vw,205px);--rail-gutter:16px;--stage-gutter:10px;--stage-padding:12px}
-  .poster-topbar{height:54px}
+  .poster-page{--poster-width:clamp(149px,46vw,205px);--rail-gutter:16px;--stage-gutter:10px;--stage-padding:12px;--topbar-height:54px}
   .poster-intro{align-items:start;min-height:0;padding:24px 0 14px;flex-direction:column;gap:12px}
   .poster-intro h1{font-size:clamp(3.3rem,12.7vw,5.1rem)}
   .poster-add{flex-flow:row-reverse wrap;justify-content:flex-end}
-  .poster-add .button{min-height:38px;padding-inline:13px;font-size:.8rem}
+  .poster-add .button{min-height:38px;padding-inline:13px}
   .poster-stage::before{inset:-10px 0 -13px}
   .poster-window.can-left{--fade-left:20px}.poster-window.can-right{--fade-right:34px}
   .poster-controls{min-height:55px;gap:8px}.poster-progress{width:50px}

@@ -60,10 +60,6 @@ dialog#poster-detail {
   box-shadow: 0 16px 38px #02070c75;
 }
 
-.poster-flipping .poster-info {
-  visibility: hidden;
-}
-
 .poster-copy {
   flex: 1 1 0;
   min-height: 0;
