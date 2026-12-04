@@ -156,7 +156,7 @@ export function createApp(board, draw) {
 
   async function showMusicPicker() {
     if (!canPickMusic()) return;
-    const { openMusicPicker } = await import('./album-picker.js?v=5');
+    const { openMusicPicker } = await import('./album-picker.js?v=6');
     openMusicPicker({
       board,
       items: boardData.items,
@@ -220,10 +220,13 @@ export function createApp(board, draw) {
   }
 
   function showSearch() {
-    const sources = [['all', '所有来源'], ['musicbrainz', 'MusicBrainz'], ['audiodb', 'TheAudioDB'], ['audius', 'Audius'], ['apple', 'Apple Music'], ['netease', '网易云音乐'], ['qq', 'QQ 音乐'], ['rym', 'Rate Your Music']];
+    const sources = [['all', '所有来源'], ['kugou', '酷狗音乐'], ['apple', 'Apple Music'], ['musicbrainz', 'MusicBrainz'], ['audiodb', 'TheAudioDB'], ['audius', 'Audius']];
+    if (localServer) sources.splice(2, 0, ['netease', '网易云音乐']);
+    const placeholder = isWorks ? '例如 玲音 或 bgm.tv/subject/2582'
+      : board === 'albums' ? '专辑名、歌名或「歌手 - 歌名」' : '音乐人名称、别名或链接';
     openDialog(`添加${name}`, `
       <div class="source-tabs"><button class="button small" type="button" aria-pressed="true">搜索${name}</button>${actionButton('手动录入', 'manual')}${boardData.demo && !isWorks ? actionButton('从空收藏开始', 'start-own') : ''}</div>
-      <form class="search-form"><label class="field">关键词或链接<input name="query" type="search" placeholder="${isWorks ? '例如 玲音 或 bgm.tv/subject/2582' : `搜索${name}名称或粘贴原站链接`}" required maxlength="300" autofocus></label>
+      <form class="search-form"><label class="field">关键词或链接<input name="query" type="search" placeholder="${placeholder}" required maxlength="300" autofocus></label>
       <label class="field">${isWorks ? '类型' : '来源'}<select name="filter">${optionList(isWorks ? [['', '全部类型'], ...categories.filter((value) => value !== '其他').map((value) => [value, value])] : sources)}</select></label>
       <button class="button primary" type="submit">搜索</button></form>
       <div class="search-status" role="status"></div><ul class="search-results"></ul>`);
@@ -235,27 +238,33 @@ export function createApp(board, draw) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const fields = new FormData(form);
-      const params = new URLSearchParams({ q: fields.get('query'), [isWorks ? 'category' : 'source']: fields.get('filter') });
+      const query = fields.get('query').trim();
+      const filter = fields.get('filter');
+      const params = new URLSearchParams({ q: query, [isWorks ? 'category' : 'source']: filter });
       submit.disabled = true;
       status.textContent = '正在查询来源…';
       list.innerHTML = '';
       try {
         let result;
-        if (localServer && !['audiodb', 'audius'].includes(fields.get('filter'))) {
+        const localLink = /^(?:https?:\/\/)?(?:www\.)?(?:music\.163\.com|y\.qq\.com)\//i.test(query);
+        if (localServer && (isWorks || filter === 'netease' || localLink)) {
           result = await request(`/api/search/${board}?${params}`);
         } else if (isWorks) {
           const { searchBangumi } = await import('./bangumi.js');
-          result = await searchBangumi({ query: fields.get('query'), category: fields.get('filter') });
+          result = await searchBangumi({ query, category: filter });
         } else {
-          const { searchMusicBrowser } = await import('./music-browser.js?v=3');
-          result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query: fields.get('query'), source: fields.get('filter') });
+          const { searchMusicBrowser } = await import('./music-browser.js?v=6');
+          result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query, source: filter });
         }
         if (!form.isConnected) return;
         const results = result.results ?? [];
         status.innerHTML = `${esc(result.warning || (results.length ? `找到 ${results.length} 条结果` : '没有匹配的条目。可以尝试其他名称或手动录入。'))} ${sourceLink(result.sourceUrl, '原站')}`;
-        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small></span><span class="result-source">${esc(item.source)}${item.relatedSources?.length ? `<small>${esc(item.relatedSources.map((entry) => entry.source).join(' · '))}</small>` : ''}</span></button></li>`).join('');
+        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small>${item.matchedTrack ? `<small>收录《${esc(item.matchedTrack)}》</small>` : ''}</span><span class="result-source">${esc(item.source)}${item.relatedSources?.length ? `<small>${esc(item.relatedSources.map((entry) => entry.source).join(' · '))}</small>` : ''}</span></button></li>`).join('');
         for (const button of list.querySelectorAll('[data-result]')) {
-          button.addEventListener('click', () => showEditor(results[Number(button.dataset.result)]));
+          button.addEventListener('click', () => {
+            const { matchedTrack, ...item } = results[Number(button.dataset.result)];
+            showEditor(item);
+          });
         }
       } catch (error) {
         status.textContent = error.message;

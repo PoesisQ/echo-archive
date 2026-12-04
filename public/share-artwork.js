@@ -95,7 +95,7 @@ function alternateImage(value) {
 
 async function lookupCatalogArtwork(options) {
   try {
-    const { findCatalogArtwork } = await import('./music-browser.js?v=3');
+    const { findCatalogArtwork } = await import('./music-browser.js?v=6');
     return await findCatalogArtwork?.(options) ?? [];
   } catch {
     return [];

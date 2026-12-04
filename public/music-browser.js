@@ -1,13 +1,24 @@
+import { localServer } from './runtime.js';
+import { foldHan } from './han-search.js';
+import { searchKugou } from './music-kugou.js';
+import {
+  creditNames, exactMusicMatch, itemNames, matchesMusicTrack, musicKey as normalized, musicSearchSyntax,
+  parseMusicQuery, scoreMusicItem,
+} from './music-match.js';
+
 const labels = {
   apple: 'Apple Music',
   musicbrainz: 'MusicBrainz',
+  kugou: '酷狗音乐',
   audiodb: 'TheAudioDB',
   audius: 'Audius',
+  lrclib: 'LRCLIB',
   netease: '网易云音乐',
   qq: 'QQ 音乐',
   rym: 'Rate Your Music',
 };
-const supported = ['audiodb', 'musicbrainz', 'apple', 'audius'];
+const catalogs = ['apple', 'musicbrainz', 'kugou', 'audiodb', 'audius'];
+const linkCatalogs = ['apple', 'musicbrainz', 'audiodb', 'audius'];
 const audioDbApi = 'https://www.theaudiodb.com/api/v1/json/123/';
 const audiusApi = 'https://api.audius.co/v1/';
 const cache = new Map();
@@ -33,9 +44,9 @@ function safeUrl(value) {
   }
 }
 
-async function json(url, timeout = 7_000, signal) {
+async function json(url, timeout = 7_000, signal, headers) {
   const timer = AbortSignal.timeout(timeout);
-  const response = await fetch(url, { credentials: 'omit', signal: signal ? AbortSignal.any([timer, signal]) : timer });
+  const response = await fetch(url, { credentials: 'omit', headers, signal: signal ? AbortSignal.any([timer, signal]) : timer });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -51,10 +62,8 @@ async function musicBrainz(url, signal) {
 }
 
 function sourceLink(source, artist, query) {
-  if (source === 'netease') return `https://music.163.com/#/search/m/?${new URLSearchParams({ s: query, type: artist ? '100' : '10' })}`;
-  if (source === 'qq') return endpoint('https://y.qq.com/n/ryqq_v2/search', { w: query });
-  if (source === 'rym') return endpoint('https://rateyourmusic.com/search', { searchterm: query, searchtype: artist ? 'a' : 'l' });
   if (source === 'apple') return endpoint('https://music.apple.com/search', { term: query });
+  if (source === 'kugou') return `https://www.kugou.com/yy/html/search.html#searchType=${artist ? 'author' : 'album'}&searchKeyWord=${encodeURIComponent(query)}`;
   if (source === 'audiodb') return 'https://www.theaudiodb.com/';
   if (source === 'audius') return endpoint('https://audius.co/search', { query });
   return endpoint('https://musicbrainz.org/search', { query, type: artist ? 'artist' : 'release_group', method: 'indexed' });
@@ -70,10 +79,10 @@ function makeItem(source, id, fields) {
   return item;
 }
 
-function appleItem(row, artist) {
+function appleItem(row, artist, track = false) {
   const title = text(artist ? row.artistName : row.collectionName);
   const id = artist ? row.artistId : row.collectionId;
-  if (!id || !title || row.wrapperType !== (artist ? 'artist' : 'collection')) return null;
+  if (!id || !title || row.wrapperType !== (artist ? 'artist' : track ? 'track' : 'collection')) return null;
   const image = safeUrl(row.artworkUrl100 || row.artworkUrl60)
     .replace(/\/\d+x\d+[^/]*\.(jpg|png|webp)(?=$|\?)/i, '/1200x1200bb.$1');
   return makeItem('apple', id, {
@@ -81,7 +90,10 @@ function appleItem(row, artist) {
     appleArtistId: String(row.artistId || ''),
     creator: artist ? '' : text(row.artistName),
     genre: text(row.primaryGenreName),
-    date: artist ? '' : text(row.releaseDate).slice(0, 10),
+    date: artist || track ? '' : text(row.releaseDate).slice(0, 10),
+    releaseType: /\s-\s(?:single|單曲|单曲)$/i.test(title) || row.trackCount === 1 ? 'Single' : /\s-\sEP$/i.test(title) ? 'EP' : '',
+    aliases: !artist && /\s-\s(?:EP|Single|單曲|单曲)$/i.test(title) ? [title.replace(/\s-\s(?:EP|Single|單曲|单曲)$/i, '')] : [],
+    matchedTracks: track && row.trackName ? [row.trackName] : [],
     image,
     url: safeUrl(artist ? row.artistLinkUrl || row.artistViewUrl : row.collectionViewUrl),
   });
@@ -104,6 +116,7 @@ function brainzItem(row, entity) {
       : credits.map((credit) => `${credit.name || credit.artist?.name || ''}${credit.joinphrase || ''}`).join('').trim(),
     creatorAliases: credits.flatMap((credit) => [credit.artist?.name, ...(credit.artist?.aliases || []).map((alias) => alias.name)]).filter(Boolean),
     aliases: [...(row.aliases || []).map((alias) => alias.name), ...(row.releases || []).map((release) => release.title)].filter(Boolean),
+    releaseType: text(row['primary-type']),
     genre: tags.join(' / '),
     date: text(artist ? row.type === 'Group' ? row['life-span']?.begin : '' : row['first-release-date'] || row.date),
     image: artist ? '' : `https://coverartarchive.org/${entity}/${encodeURIComponent(row.id)}/front-1200`,
@@ -167,17 +180,151 @@ function storefront(query) {
 }
 
 async function appleSearch(artist, query, { signal, timeout, limit = 12 } = {}) {
+  return appleStoreSearch(artist, query, storefront(query), { signal, timeout, limit });
+}
+
+async function appleStoreSearch(artist, query, country, { signal, timeout, limit = 16, track = false } = {}) {
   const data = await json(endpoint('https://itunes.apple.com/search', {
-    term: query, country: storefront(query), media: 'music', entity: artist ? 'musicArtist' : 'album', limit,
+    term: query, country, media: 'music', entity: artist ? 'musicArtist' : track ? 'song' : 'album', limit,
   }), timeout, signal);
-  return (data.results || []).map((result) => appleItem(result, artist)).filter(Boolean);
+  return (data.results || []).map((result) => appleItem(result, artist, track)).filter(Boolean);
+}
+
+async function searchAppleCatalog(artist, query) {
+  const home = storefront(query.plain);
+  const first = await appleStoreSearch(artist, query.plain, home, { timeout: 3_200 });
+  if (first.some((item) => scoreMusicItem(item, query, artist) >= exactMusicMatch)) return first;
+  const other = { TW: 'CN', JP: 'US', US: 'GB' }[home];
+  const extra = await appleStoreSearch(artist, query.plain, other, { timeout: 1_800 }).catch(() => []);
+  return [...first, ...extra];
+}
+
+async function searchAppleTracks(query) {
+  const country = storefront(query.plain);
+  const tracks = await appleStoreSearch(false, query.plain, country, { timeout: 3_800, track: true });
+  const matches = tracks.filter((item) => matchesMusicTrack(item.matchedTracks[0], item.creator, query));
+  if (!matches.length) return [];
+  const ids = [...new Set(matches.map((item) => item.externalId))].slice(0, 6);
+  const details = await json(endpoint('https://itunes.apple.com/lookup', {
+    id: ids.join(','), country, entity: 'album',
+  }), 2_200).catch(() => ({}));
+  const albums = (details.results || []).map((row) => appleItem(row, false)).filter(Boolean);
+  for (const item of matches) {
+    const album = albums.find((release) => release.externalId === item.externalId);
+    if (album) merge(item, album);
+  }
+  return matches;
 }
 
 async function brainzSearch(artist, query) {
   const entity = artist ? 'artist' : 'release-group';
-  const escaped = query.replace(/[+\-&|!(){}\[\]^"~*?:\\/]/g, '\\$&');
-  const data = await musicBrainz(endpoint(`https://musicbrainz.org/ws/2/${entity}`, { fmt: 'json', query: escaped, limit: 12 }));
+  const term = musicSearchSyntax(query, artist ? 'artist' : 'releasegroup', artist);
+  const data = await musicBrainz(endpoint(`https://musicbrainz.org/ws/2/${entity}`, { fmt: 'json', query: term, limit: 18 }));
   return (data[artist ? 'artists' : 'release-groups'] || []).map((result) => brainzItem(result, entity)).filter(Boolean);
+}
+
+async function brainzSpelling(artist, query) {
+  if (query.pair.length || !query.tokens.length || !query.tokens.every((token) => /^[a-z0-9]+$/.test(token))
+    || !query.tokens.some((token) => token.length >= 5)) return [];
+  const entity = artist ? 'artist' : 'release-group';
+  const terms = query.tokens.map((token) => token.length >= 3 ? `${token}~1` : token).join(' AND ');
+  const data = await musicBrainz(endpoint(`https://musicbrainz.org/ws/2/${entity}`, {
+    fmt: 'json', query: `${artist ? 'artist' : 'releasegroup'}:(${terms})`, limit: 10,
+  }));
+  return (data[artist ? 'artists' : 'release-groups'] || []).map((row) => brainzItem(row, entity)).filter(Boolean);
+}
+
+async function brainzTracks(query) {
+  const data = await musicBrainz(endpoint('https://musicbrainz.org/ws/2/recording', {
+    fmt: 'json', query: musicSearchSyntax(query, 'recording'), limit: 12,
+  }));
+  return (data.recordings || []).flatMap((recording) => {
+    const credits = recording['artist-credit'] || [];
+    const artist = credits.map((credit) => `${credit.name || credit.artist?.name || ''}${credit.joinphrase || ''}`).join('');
+    if (!matchesMusicTrack(recording.title, artist, query, credits.flatMap((credit) => [credit.name, credit.artist?.name]))) return [];
+    const original = (recording.releases || []).filter((release) => release.status === 'Official'
+      && !(release['release-group']?.['secondary-types'] || []).includes('Compilation'));
+    const albums = original.filter((release) => release['release-group']?.['primary-type'] === 'Album');
+    const releases = (albums.length ? albums : original).sort((left, right) => (left.date || '9999').localeCompare(right.date || '9999'));
+    const groups = new Set();
+    return releases.flatMap((release) => {
+      const group = release['release-group'];
+      const id = group?.id || release.id;
+      if (groups.has(id) || groups.size >= 2) return [];
+      groups.add(id);
+      const item = brainzItem({
+        ...release, ...group, title: group?.title || release.title, 'artist-credit': release['artist-credit'] || credits,
+      }, group?.id ? 'release-group' : 'release');
+      return item ? [{ ...item, matchedTracks: [recording.title] }] : [];
+    });
+  });
+}
+
+function kugouImage(value) {
+  return safeUrl(text(value).replace('{size}', '800').replace(/\/(?:120|150|240)\//, '/800/'));
+}
+
+function kugouAlbum(row, track = false) {
+  const id = String(track ? row.AlbumID : row.albumid);
+  const title = text(track ? row.AlbumName : row.albumname);
+  if (!title || !/^\d+$/.test(id) || id === '0') return null;
+  const creator = text(track ? row.SingerName : row.singer);
+  const date = text(row.publish_time).match(/^(?!0000)\d{4}-\d{2}-\d{2}/)?.[0] || '';
+  return makeItem('kugou', id, {
+    title, creator, date,
+    releaseType: row.songcount === 1 ? 'Single' : '',
+    image: kugouImage(track ? row.AlbumImage || row.Image : row.img),
+    description: track ? '' : text(row.intro).slice(0, 750),
+    url: `https://www.kugou.com/album/${id}.html`,
+    matchedTracks: track ? [text(row.SongName)] : [],
+  });
+}
+
+async function kugouSearch(artist, query) {
+  const rows = await searchKugou(artist ? 'artist' : 'album', foldHan(query.plain));
+  if (!artist) return rows.map((row) => kugouAlbum(row)).filter(Boolean);
+  const verifiedNames = new Set(rows.filter((row) => row.IsReal === 1).map((row) => normalized(row.AuthorName)));
+  return rows.flatMap((row) => {
+    const title = text(row.AuthorName);
+    if (!title || !/^\d+$/.test(String(row.AuthorId))) return [];
+    if (row.IsReal !== 1 && verifiedNames.has(normalized(title))) return [];
+    return [makeItem('kugou', row.AuthorId, {
+      title,
+      verified: row.IsReal === 1 ? true : undefined,
+      image: kugouImage(row.Avatar),
+      url: `https://www.kugou.com/singer/info/${row.AuthorId}/`,
+    })];
+  });
+}
+
+async function kugouTracks(query) {
+  const rows = await searchKugou('track', foldHan(query.plain));
+  return rows.filter((row) => matchesMusicTrack(row.SongName, row.SingerName, query))
+    .map((row) => kugouAlbum(row, true)).filter(Boolean);
+}
+
+async function lrclibTracks(query) {
+  const rows = await json(endpoint('https://lrclib.net/api/v2/search', { q: query.plain }), 2_800, undefined, {
+    'Lrclib-Client': 'Echo Archive (https://poesisq.github.io/echo-archive/)',
+  });
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row) => {
+    const title = text(row.albumName);
+    const creator = text(row.artistName);
+    const track = text(row.trackName);
+    if (!row.id || !title || !creator || normalized(title) === normalized(track) || !matchesMusicTrack(track, creator, query)) return [];
+    return [makeItem('lrclib', row.id, { title, creator, matchedTracks: [track] })];
+  });
+}
+
+async function localNetEase(artist, query) {
+  const address = new URL(`/api/search/${artist ? 'artists' : 'albums'}`, import.meta.url);
+  const key = query.parts.length ? query.parts.join(' - ') : query.plain;
+  address.search = new URLSearchParams({ q: query.song ? `歌名：${key}` : key, source: 'netease' });
+  const response = await json(address, 3_500);
+  if (!response.results?.length && response.warning) throw new Error(response.warning);
+  return (response.results || []).map(({ matchedTrack, ...item }) =>
+    matchedTrack ? { ...item, matchedTracks: [matchedTrack] } : item);
 }
 
 async function audioDb(path, params, artist) {
@@ -200,11 +347,10 @@ async function appleArtistAlias(id) {
 }
 
 async function audioDbSearch(artist, query, discover) {
-  const name = normalized(query);
-  const exact = (item) => relevance(item, name) === 60;
-  const han = /\p{Script=Han}/u.test(query);
+  const exact = (item) => scoreMusicItem(item, query, artist) >= exactMusicMatch;
+  const han = /\p{Script=Han}/u.test(query.plain);
   if (artist) {
-    const found = await audioDb('search.php', { s: query }, true);
+    const found = await audioDb('search.php', { s: query.plain }, true);
     if (found.length) return found;
     const brainz = await discover('musicbrainz').catch(() => []);
     const candidate = brainz.find(exact);
@@ -219,9 +365,6 @@ async function audioDbSearch(artist, query, discover) {
     if (!displayName) return [];
     return (await audioDb('search.php', { s: displayName }, true)).filter(exact);
   }
-  const named = query.match(/^(.+?)\s+[–—|:：-]\s+(.+)$/u);
-  if (named) return audioDb('searchalbum.php', { s: named[1], a: named[2] }, false);
-
   const matches = await Promise.allSettled(['musicbrainz', 'apple'].map(discover));
   const [brainz, apple] = matches.map((match) => match.status === 'fulfilled' ? match.value : []);
   const fromBrainz = brainz.find(exact);
@@ -248,7 +391,15 @@ async function audioDbSearch(artist, query, discover) {
     }
   }
   if (failure) throw failure;
-  return audioDb('searchalbum.php', { s: query }, false);
+  if (query.parts.length) {
+    const [first, second] = query.parts;
+    const explicit = await Promise.allSettled([
+      audioDb('searchalbum.php', { s: first, a: second }, false),
+      audioDb('searchalbum.php', { s: second, a: first }, false),
+    ]);
+    return explicit.flatMap((response) => response.status === 'fulfilled' ? response.value : []);
+  }
+  return audioDb('searchalbum.php', { s: query.plain }, false);
 }
 
 async function audiusSearch(artist, query, { signal, timeout = 4_500 } = {}) {
@@ -282,7 +433,21 @@ async function lookupLink(artist, url) {
     ['music.apple.com', 'apple'], ['itunes.apple.com', 'apple'], ['musicbrainz.org', 'musicbrainz'],
     ['theaudiodb.com', 'audiodb'], ['audius.co', 'audius'],
   ]).get(host);
-  if (!supported.includes(source)) {
+  const rym = artist ? url.pathname.match(/^\/artist\/([^/]+)\/?$/)
+    : url.pathname.match(/^\/release\/(?:album|ep|single|mixtape)\/([^/]+)\/([^/]+)\/?$/);
+  if (source === 'rym' && rym) {
+    try {
+      const fromSlug = (slug) => decodeURIComponent(slug).replace(/-/g, ' ').trim();
+      const parsed = parseMusicQuery(rym.slice(1).map(fromSlug).join(' - '), artist);
+      const result = await catalogSearch(artist, parsed, 'all');
+      return { ...result, sourceUrl: url.href, warning: result.results.length
+        ? '已用 RYM 链接里的名称匹配，结果标有实际资料来源。'
+        : result.warning || '没有匹配到这个 RYM 条目，可以改用其他名称搜索。' };
+    } catch {
+      return { results: [], sourceUrl: url.href, warning: '无法识别这条 RYM 链接。' };
+    }
+  }
+  if (!linkCatalogs.includes(source)) {
     return { results: [], sourceUrl: url.href, warning: source
       ? `${labels[source]} 的详情需在原站查看。可以改用名称跨库搜索，也可以手动录入。`
       : '可粘贴支持的音乐详情链接，也可以用名称查询。' };
@@ -328,13 +493,6 @@ async function lookupLink(artist, url) {
     return { results: [], sourceUrl: url.href, warning: `${labels[source]} 暂时无法读取此链接。可以用名称查询或手动录入。` };
   }
 }
-
-function normalized(value) {
-  return text(value).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-const itemNames = (item) => [item.title, ...(item.aliases || [])].map(normalized).filter(Boolean);
-const creditNames = (item) => [item.creator, ...(item.creatorAliases || [])].map(normalized).filter(Boolean);
 
 function exactAlbum(choices, item, accept, artistId = '') {
   const artist = normalized(item.creator);
@@ -427,35 +585,34 @@ export async function findCatalogArtwork({ type, title, creator, date, signal, a
 }
 
 function sameItem(left, right, artist) {
+  if (left.source === right.source && left.externalId === right.externalId) return true;
   if (left.verified === false || right.verified === false) return false;
-  if (left.brainzId && left.brainzId === right.brainzId) return true;
+  if (left.brainzId && right.brainzId) return left.brainzId === right.brainzId;
   if (!itemNames(left).some((name) => itemNames(right).includes(name))) return false;
-  if (artist) return true;
+  if (artist) return left.source !== right.source && (!left.creator || !right.creator || normalized(left.creator) === normalized(right.creator));
+  if (left.releaseType && right.releaseType && left.releaseType !== right.releaseType) return false;
   if (!creditNames(left).some((name) => creditNames(right).includes(name))) return false;
-  return !left.date || !right.date || left.date.slice(0, 4) === right.date.slice(0, 4);
-}
-
-function relevance(item, query) {
-  const names = itemNames(item);
-  const credits = creditNames(item);
-  if (names.includes(query) || credits.some((credit) => names.some((name) => [name + credit, credit + name].includes(query)))) return 60;
-  if (credits.includes(query) || names.some((name) => name.includes(query))) return 35;
-  return 0;
+  const years = [left.date, right.date].map((date) => Number(date?.slice(0, 4)));
+  if (!years.every(Boolean) || years[0] === years[1]) return true;
+  // Catalogs may report the same edition's regional release a year apart.
+  return left.source !== right.source && normalized(left.title) === normalized(right.title)
+    && Math.abs(years[0] - years[1]) === 1;
 }
 
 function merge(item, other) {
   item.aliases = [...new Set([...(item.aliases || []), other.title, ...(other.aliases || [])])];
   item.creatorAliases = [...new Set([...(item.creatorAliases || []), other.creator, ...(other.creatorAliases || [])])];
-  if (other.url && !item.relatedSources?.some(({ source }) => source === other.source)) {
+  item.matchedTracks = [...new Set([...(item.matchedTracks || []), ...(other.matchedTracks || [])])];
+  if (other.source !== item.source && other.url && !item.relatedSources?.some(({ source }) => source === other.source)) {
     item.relatedSources = [...(item.relatedSources || []), { source: other.source, url: other.url }];
   }
-  for (const field of ['creator', 'description', 'date', 'genre', 'image']) {
+  for (const field of ['creator', 'description', 'date', 'genre', 'image', 'releaseType']) {
     if (!item[field] && other[field]) {
       item[field] = other[field];
       if (other[`${field}Source`]) item[`${field}Source`] = other[`${field}Source`];
     }
   }
-  if (item.imageSource === labels.musicbrainz && [labels.apple, labels.audiodb].includes(other.imageSource)) {
+  if (item.imageSource === labels.musicbrainz && other.image && other.imageSource !== labels.musicbrainz) {
     item.image = other.image;
     item.imageSource = other.imageSource;
   }
@@ -478,71 +635,117 @@ async function present(items, artist) {
       }
     }
   }
-  return items.map(({ aliases, creatorAliases, brainzId, appleArtistId, verified, ...item }) => item);
+  return items.map(({ aliases, creatorAliases, brainzId, appleArtistId, verified, releaseType, matchedTracks, ...item }) =>
+    matchedTracks?.[0] ? { ...item, matchedTrack: matchedTracks[0] } : item);
 }
 
-function interleave(buckets, providerCount) {
-  const results = [];
-  const positions = new Map();
-  for (const entry of buckets) {
-    const key = `${entry.score}:${entry.providerIndex}`;
-    const position = positions.get(key) || 0;
-    positions.set(key, position + 1);
-    results.push({ ...entry, position: position * providerCount + entry.providerIndex });
+function rankedMatches(items, query, artist, source) {
+  return items.flatMap((item, position) => {
+    if (source !== 'audius' && item.verified === false) return [];
+    const match = scoreMusicItem(item, query, artist);
+    if (match < (query.pair.length || query.song ? 80 : 42)) return [];
+    const quality = (item.image ? 3 : 0) + (item.genre ? 2 : 0) + (item.date ? 2 : 0) + (item.verified ? 5 : 0);
+    const single = item.matchedTracks?.length && item.releaseType === 'Single' ? 10 : 0;
+    return [{ item, position, score: match + quality - single }];
+  }).sort((left, right) => right.score - left.score || left.position - right.position);
+}
+
+function resultsOf(responses) {
+  return responses.flatMap((response) => response.status === 'fulfilled' ? response.value : []);
+}
+
+async function quickAudioDb(artist, query, request) {
+  // This source sometimes needs an ID from another catalog. Keep it from holding up the combined results.
+  let timer;
+  try {
+    return await Promise.race([
+      audioDbSearch(artist, query, request),
+      new Promise((resolve) => { timer = setTimeout(resolve, 4_400, []); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
-  return results.sort((left, right) => right.score - left.score || left.position - right.position);
+}
+
+async function catalogSearch(artist, query, source) {
+  if (!query.key) return { results: [] };
+  const order = catalogs.includes(source) ? [source] : localServer ? [...catalogs, 'netease'] : catalogs;
+  const providers = {
+    apple: () => searchAppleCatalog(artist, query),
+    musicbrainz: () => brainzSearch(artist, query),
+    kugou: () => kugouSearch(artist, query),
+    audiodb: () => source === 'all' ? quickAudioDb(artist, query, request) : audioDbSearch(artist, query, request),
+    audius: () => audiusSearch(artist, query.plain),
+    netease: () => localNetEase(artist, query),
+  };
+  const pending = new Map();
+  function request(provider) {
+    if (!pending.has(provider)) pending.set(provider, providers[provider]());
+    return pending.get(provider);
+  }
+  const trackProviders = { apple: searchAppleTracks, musicbrainz: brainzTracks, kugou: kugouTracks };
+  const trackOrder = artist ? [] : order.filter((provider) => trackProviders[provider]);
+  const trackRequests = (selected) => Promise.allSettled(selected.map((provider) => trackProviders[provider](query)));
+  const tracksFirst = query.song && trackOrder.length;
+  const han = /\p{Script=Han}/u.test(query.plain);
+  const earlyKugou = !tracksFirst && han && trackOrder.includes('kugou') ? trackRequests(['kugou']) : null;
+  const earlyTracks = tracksFirst ? trackRequests(trackOrder) : null;
+  const initial = tracksFirst ? order.filter((provider) => provider === 'netease') : order;
+  const responses = await Promise.allSettled(initial.map(request));
+  const direct = resultsOf(responses);
+  const strongRelease = direct.some((item) => scoreMusicItem(item, query, artist) >= exactMusicMatch && item.releaseType !== 'Single');
+  if (earlyTracks) {
+    responses.push(...await earlyTracks);
+  } else {
+    if (!strongRelease) {
+      const remaining = earlyKugou ? trackOrder.filter((provider) => provider !== 'kugou') : trackOrder;
+      responses.push(...await trackRequests(remaining));
+    }
+    if (earlyKugou) responses.push(...await earlyKugou);
+  }
+  let ranked = rankedMatches(resultsOf(responses), query, artist, source);
+  if (!ranked.length && !query.song && order.includes('musicbrainz')) {
+    const suggested = await brainzSpelling(artist, query).catch(() => []);
+    ranked = rankedMatches(suggested, query, artist, source);
+  }
+  if (!artist && source === 'all' && !ranked.some(({ item }) => item.matchedTracks?.length) && (query.song || !strongRelease)) {
+    const fallback = await lrclibTracks(query).catch(() => []);
+    ranked = rankedMatches([...ranked.map(({ item }) => item), ...fallback], query, artist, source);
+  }
+  const items = [];
+  for (const { item } of ranked) {
+    const canonical = items.find((entry) => sameItem(item, entry, artist));
+    if (canonical) merge(canonical, item);
+    else items.push(item);
+  }
+  const top = items.slice(0, 15);
+  const recovered = top[0];
+  if (recovered?.source === labels.kugou && recovered.matchedTracks?.length && !recovered.date) {
+    const rows = await searchKugou('album', `${recovered.creator} ${recovered.title}`).catch(() => []);
+    const row = rows.find((entry) => String(entry.albumid) === recovered.externalId);
+    const album = row && kugouAlbum(row);
+    if (album) merge(recovered, album);
+  }
+  if (source === 'audius' && top.length) await audiusGenre(top[0], artist);
+  const results = await present(top, artist);
+  if (!results.length && responses.length && responses.every((response) => response.status === 'rejected')) {
+    const label = source === 'all' ? '音乐资料来源' : labels[source];
+    return { results, warning: `${label} 暂时无法连接，可以重试或手动录入。`, sourceUrl: source === 'all' ? '' : sourceLink(source, artist, query.plain) };
+  }
+  return { results };
 }
 
 async function search(artist, query, source) {
   const link = parseLink(query);
   if (link) return lookupLink(artist, link);
-  const fallback = source !== 'all' && !supported.includes(source);
-  const order = fallback || source === 'all' ? supported : [source];
-  const providers = { apple: appleSearch, musicbrainz: brainzSearch, audiodb: audioDbSearch, audius: audiusSearch };
-  const pending = new Map();
-  function request(provider) {
-    if (!pending.has(provider)) pending.set(provider, providers[provider](artist, query, request));
-    return pending.get(provider);
-  }
-  const responses = await Promise.allSettled(order.map(request));
-  const searchTerm = normalized(query);
-  const candidates = responses.flatMap((response, providerIndex) => response.status === 'fulfilled'
-    ? response.value
-      .filter((item) => source === 'audius' || item.verified !== false)
-      .map((item) => ({ item, score: relevance(item, searchTerm), providerIndex }))
-    : []);
-  const ranked = interleave(candidates, order.length);
-  const items = [];
-  for (const { item } of ranked) {
-    const duplicate = items.find((entry) => entry.source === item.source && entry.externalId === item.externalId);
-    if (duplicate) continue;
-    const canonical = items.find((entry) => entry.source !== item.source && sameItem(item, entry, artist));
-    if (canonical) merge(canonical, item);
-    else items.push(item);
-  }
-  const top = items.slice(0, 15);
-  if (source === 'audius' && top.length) await audiusGenre(top[0], artist);
-  const results = await present(top, artist);
-  if (fallback) {
-    const found = [...new Set(results.map((item) => item.source))].join('、');
-    return {
-      results,
-      warning: `${labels[source]} 需在原站查看。${found ? `下方显示 ${found} 的检索结果。` : '可以换一个关键词或手动录入。'}`,
-      sourceUrl: sourceLink(source, artist, query),
-    };
-  }
-  if (responses.every((response) => response.status === 'rejected')) {
-    const label = source === 'all' ? '音乐资料来源' : labels[source];
-    return { results, warning: `${label} 暂时无法连接，可以重试或手动录入。`, sourceUrl: source === 'all' ? '' : sourceLink(source, artist, query) };
-  }
-  return { results };
+  return catalogSearch(artist, parseMusicQuery(query, artist), source);
 }
 
 export async function searchMusicBrowser({ type = 'album', query = '', source = 'all' } = {}) {
   const input = text(query).slice(0, 260);
   if (!input) return { results: [] };
   const artist = type === 'artist';
-  const catalog = Object.hasOwn(labels, source) ? source : 'all';
+  const catalog = catalogs.includes(source) ? source : 'all';
   const key = JSON.stringify([artist, input, catalog]);
   const cached = cache.get(key);
   if (cached?.until > Date.now()) return cached.promise;
@@ -551,7 +754,7 @@ export async function searchMusicBrowser({ type = 'album', query = '', source = 
   if (cache.size > 64) cache.delete(cache.keys().next().value);
   try {
     const result = await promise;
-    if (result.warning && !result.results.length) cache.delete(key);
+    if (!result.results.length) cache.delete(key);
     return result;
   } catch {
     cache.delete(key);
