@@ -1,7 +1,8 @@
 import { localServer } from './runtime.js';
 import { foldHan } from './han-search.js';
 import { searchKugou } from './music-kugou.js';
-import { artistProfiles, knownArtistProfile, profileMatch, profilePortrait } from './artist-catalog.js?v=1';
+import { artistProfiles, knownArtistProfile, profileMatch, profilePortrait } from './artist-catalog.js?v=2';
+import { artistPagePortrait, bandcampProfileUrl, canDrawPortrait } from './artist-portrait-sources.js?v=1';
 import {
   creditNames, exactMusicMatch, itemNames, matchesMusicTrack, musicKey as normalized, musicSearchSyntax,
   parseMusicQuery, scoreMusicItem,
@@ -578,6 +579,62 @@ function exactArtistPortrait(choices, identity) {
   return verified.length === 1 && verified[0].image ? verified : [];
 }
 
+const artistMbid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+
+function brainzLinkId(value) {
+  const address = safeUrl(value);
+  if (!address) return '';
+  const url = new URL(address);
+  if (url.hostname !== 'musicbrainz.org') return '';
+  const match = url.pathname.match(/^\/artist\/([^/]+)\/?$/);
+  return artistMbid.test(match?.[1]) ? match[1] : '';
+}
+
+async function artistProfileLinks(item, profile, names, signal) {
+  const links = [item.url, ...(item.relatedSources || []).map((entry) => entry?.url)];
+  let id = [item.brainzId, item.source === labels.musicbrainz ? item.externalId : '', ...links.map(brainzLinkId), ...(profile?.brainzIds || [])]
+    .find((value) => value && artistMbid.test(value));
+  if (!id && !signal?.aborted) {
+    const exact = new Set(names.map(normalized).filter(Boolean));
+    const artists = await brainzSearch(true, parseMusicQuery(profile?.title || item.title, true)).catch(() => []);
+    const matches = artists.filter((artist) => itemNames(artist).some((name) => exact.has(name)));
+    if (matches.length === 1) id = matches[0].brainzId;
+  }
+  if (!id || signal?.aborted) return [];
+
+  const data = await musicBrainz(endpoint(`https://musicbrainz.org/ws/2/artist/${id}`, { fmt: 'json', inc: 'url-rels' }), signal);
+  if (data.id !== id) return [];
+  return (data.relations || []).flatMap((entry) => ['bandcamp', 'official homepage'].includes(entry.type) && entry.url?.resource
+    ? [{ type: entry.type, url: entry.url.resource }] : []);
+}
+
+async function linkedArtistPortrait(item, profile, signal, accept = () => true) {
+  const names = [item.title, item.subtitle, profile?.title, profile?.subtitle, ...(profile?.aliases || [])].filter(Boolean);
+  const addresses = [item.url, ...(item.relatedSources || []).map((entry) => entry?.url)];
+  const bandcamp = addresses.map(bandcampProfileUrl).filter(Boolean).map((url) => ({ type: 'bandcamp', url }));
+  const known = [...bandcamp, ...(profile?.links || [])];
+  if (profile?.reference) known.push({ type: 'official homepage', url: profile.reference });
+  const visited = new Set();
+
+  async function tryLinks(links) {
+    const preference = links.slice().sort((first, second) => Number(second.type === 'bandcamp') - Number(first.type === 'bandcamp'));
+    for (const link of preference) {
+      if (signal?.aborted || visited.size >= 3) break;
+      const address = link.type === 'bandcamp' ? bandcampProfileUrl(link.url) : safeUrl(link.url);
+      if (!address || visited.has(address)) continue;
+      visited.add(address);
+      const portrait = await artistPagePortrait({ ...link, url: address }, names, signal).catch(() => null);
+      if (portrait && accept(portrait.image)) return [portrait];
+    }
+    return [];
+  }
+
+  const preferred = await tryLinks(known);
+  if (preferred.length || signal?.aborted || visited.size >= 3) return preferred;
+  const verified = await artistProfileLinks(item, profile, names, signal).catch(() => []);
+  return tryLinks(verified);
+}
+
 export async function findArtistPortraits(item, { signal, accept = () => true } = {}) {
   if (!normalized(item.title) || signal?.aborted) return [];
   const known = knownArtistProfile(item);
@@ -595,6 +652,8 @@ export async function findArtistPortraits(item, { signal, accept = () => true } 
     return exactArtistPortrait(results, { title: profile.title, aliases: [profile.subtitle, ...(profile.aliases || [])].filter(Boolean) });
   });
   if (known?.portrait && accept(known.portrait.image)) return [known.portrait];
+  const timeout = AbortSignal.timeout(8_500);
+  const deadline = signal ? AbortSignal.any([timeout, signal]) : timeout;
   const identity = { ...item, aliases: [item.subtitle, known?.title, known?.subtitle, ...(known?.aliases || [])].filter(Boolean) };
   const query = parseMusicQuery(known?.title || item.title, true);
   const queries = [
@@ -605,7 +664,12 @@ export async function findArtistPortraits(item, { signal, accept = () => true } 
       exactArtistPortrait(results.filter((result) => result.verified), identity)),
   ];
   const settled = await Promise.allSettled(queries);
-  return resultsOf(settled).filter(({ image }) => image && accept(image));
+  const catalog = resultsOf(settled).filter(({ image }) => image && accept(image));
+  const readable = await Promise.all(catalog.map(({ image }) => canDrawPortrait(image, deadline)));
+  const portraits = catalog.filter((_, index) => readable[index]);
+  if (portraits.length || deadline.aborted) return portraits;
+  const profiles = await matching;
+  return linkedArtistPortrait(item, profiles.length === 1 ? profiles[0] : undefined, deadline, accept);
 }
 
 export async function findCatalogArtwork({ type, item, title, creator, date, signal, accept = () => true }) {
@@ -708,6 +772,11 @@ async function present(items, artist) {
       const portrait = await profilePortrait(item.profile);
       if (portrait) Object.assign(item, portrait);
     }));
+    const first = items[0];
+    if (first?.profile && !first.image) {
+      const [portrait] = await linkedArtistPortrait(first, first.profile, AbortSignal.timeout(3_800));
+      if (portrait) Object.assign(first, portrait);
+    }
   }
   return items.map(({ aliases, creatorAliases, brainzId, appleArtistId, verified, releaseType, matchedTracks, profile, ...item }) =>
     matchedTracks?.[0] ? { ...item, matchedTrack: matchedTracks[0] } : item);

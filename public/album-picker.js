@@ -1,4 +1,4 @@
-import { art, dialog, esc, openDialog } from './app.js?v=7';
+import { art, dialog, esc, openDialog } from './app.js?v=8';
 
 // Artwork choices lead. The count and clearing support the single save action, using the shared panel and accent.
 const trace = `<svg class="album-picker-trace" viewBox="0 0 100 100" aria-hidden="true" focusable="false">

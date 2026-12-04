@@ -91,7 +91,7 @@ function musicLimit(search = window.location.search) {
 }
 
 async function usableArtistPortrait(item) {
-  const { findArtistPortraits } = await import('./music-browser.js?v=7');
+  const { findArtistPortraits } = await import('./music-browser.js?v=8');
   const existing = safeLink(item.image);
   const choices = await findArtistPortraits(item, { accept: (image) => image !== existing });
   for (const { image, imageSource, imageSourceUrl } of choices) {
@@ -236,7 +236,7 @@ export function createApp(board, draw) {
 
   async function showMusicPicker() {
     if (!canPickMusic()) return;
-    const { openMusicPicker } = await import('./album-picker.js?v=7');
+    const { openMusicPicker } = await import('./album-picker.js?v=8');
     openMusicPicker({
       board,
       items: board === 'artists' ? boardData.items.map(withPortrait) : boardData.items,
@@ -333,7 +333,7 @@ export function createApp(board, draw) {
           const { searchBangumi } = await import('./bangumi.js');
           result = await searchBangumi({ query, category: filter });
         } else {
-          const { searchMusicBrowser } = await import('./music-browser.js?v=7');
+          const { searchMusicBrowser } = await import('./music-browser.js?v=8');
           result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query, source: filter });
         }
         if (!form.isConnected) return;
