@@ -1,5 +1,5 @@
 import { paletteFromPixels } from './b/palette.js';
-import { coverSources, findAlternateCovers } from './share-artwork.js?v=7';
+import { coverSources, findAlternateCovers } from './share-artwork.js?v=8';
 
 // Follow the B layout: Instrument headings, cover-derived cards, ocean texture.
 const paper = '#f3f4f4';

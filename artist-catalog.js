@@ -1,4 +1,5 @@
 import { musicKey } from './music-match.js';
+import { resizedPortraitUrl } from './artist-portrait-sources.js?v=1';
 
 const documentedArtists = [
   {
@@ -6,6 +7,12 @@ const documentedArtists = [
     aliases: ['Reiko Kudō', 'Kudo Reiko', 'Kudou Reiko', 'Reiko Kudoh', 'Reiko Omura', 'くどう れいこ', 'クドウ レイコ'],
     appleIds: ['325176635'], brainzIds: ['2e5ecc2e-66bb-482d-9644-f34cca3af192'], storefront: 'jp',
     reference: 'https://www.cafeoto.co.uk/artists/reiko-kudo/',
+    links: [{ type: 'bandcamp', url: 'https://reikokudo.bandcamp.com/' }],
+    portrait: {
+      image: resizedPortraitUrl('https://f4.bcbits.com/img/0015945374_10.jpg'),
+      imageSource: 'Bandcamp',
+      imageSourceUrl: 'https://reikokudo.bandcamp.com/album/tangerine',
+    },
   },
   {
     id: 'Q124039625', title: '角銅真実', subtitle: 'Manami Kakudo', creator: '日本 · 长崎',
@@ -127,6 +134,11 @@ function fromWikidata(entity, query) {
     .find((label) => label && musicKey(label) !== musicKey(title) && /\p{Script=Latin}/u.test(label) !== /\p{Script=Latin}/u.test(title));
   return {
     id: entity.id, title, subtitle, aliases, appleIds, brainzIds, file: values(entity, 'P18')[0],
+    links: [
+      ...values(entity, 'P3283').filter((handle) => /^[a-z0-9-]+$/i.test(handle))
+        .map((handle) => ({ type: 'bandcamp', url: `https://${handle}.bandcamp.com/` })),
+      ...values(entity, 'P856').map((url) => ({ type: 'official homepage', url })),
+    ],
     description: entity.descriptions?.['zh-hans']?.value || entity.descriptions?.ja?.value || entity.descriptions?.en?.value,
   };
 }
