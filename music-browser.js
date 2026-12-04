@@ -1,6 +1,7 @@
 import { localServer } from './runtime.js';
 import { foldHan } from './han-search.js';
 import { searchKugou } from './music-kugou.js';
+import { artistProfiles, knownArtistProfile, profileMatch, profilePortrait } from './artist-catalog.js?v=1';
 import {
   creditNames, exactMusicMatch, itemNames, matchesMusicTrack, musicKey as normalized, musicSearchSyntax,
   parseMusicQuery, scoreMusicItem,
@@ -12,6 +13,8 @@ const labels = {
   kugou: '酷狗音乐',
   audiodb: 'TheAudioDB',
   audius: 'Audius',
+  wikidata: 'Wikidata',
+  official: '音乐人官网',
   lrclib: 'LRCLIB',
   netease: '网易云音乐',
   qq: 'QQ 音乐',
@@ -194,9 +197,23 @@ async function searchAppleCatalog(artist, query) {
   const home = storefront(query.plain);
   const first = await appleStoreSearch(artist, query.plain, home, { timeout: 3_200 });
   if (first.some((item) => scoreMusicItem(item, query, artist) >= exactMusicMatch)) return first;
-  const other = { TW: 'CN', JP: 'US', US: 'GB' }[home];
+  const other = { TW: artist ? 'JP' : 'CN', JP: 'US', US: 'GB' }[home];
   const extra = await appleStoreSearch(artist, query.plain, other, { timeout: 1_800 }).catch(() => []);
-  return [...first, ...extra];
+  const direct = [...first, ...extra];
+  if (!artist || knownArtistProfile({ title: query.plain })?.appleIds?.length
+    || direct.some((item) => scoreMusicItem(item, query, true) >= exactMusicMatch)) return direct;
+  const region = home === 'TW' ? other : home;
+  const albums = await appleStoreSearch(false, query.plain, region, { timeout: 1_900 }).catch(() => []);
+  const artists = new Map();
+  for (const album of albums) {
+    const id = album.appleArtistId;
+    if (!id || !creditNames(album).includes(query.key) || artists.has(id)) continue;
+    artists.set(id, makeItem('apple', id, {
+      title: album.creator, appleArtistId: id, genre: album.genre,
+      url: `https://music.apple.com/${region.toLowerCase()}/artist/${id}`,
+    }));
+  }
+  return [...direct, ...artists.values()];
 }
 
 async function searchAppleTracks(query) {
@@ -488,6 +505,10 @@ async function lookupLink(artist, url) {
       if (item) await audiusGenre(item, artist);
     }
     if (!item) throw new Error('No matching item');
+    if (artist) {
+      const profile = knownArtistProfile(item) || (await artistProfiles(item.title)).find((entry) => profileMatch(entry, item));
+      item = withArtistProfile(item, profile);
+    }
     return { results: await present([item], artist) };
   } catch {
     return { results: [], sourceUrl: url.href, warning: `${labels[source]} 暂时无法读取此链接。可以用名称查询或手动录入。` };
@@ -548,34 +569,51 @@ async function brainzAlbumArtwork(item, signal, accept) {
   return exactAlbum((data['release-groups'] || []).map((entry) => brainzItem(entry, 'release-group')).filter(Boolean), item, accept);
 }
 
-async function wikiArtistArtwork(title, signal) {
-  const country = storefront(title);
-  const lang = country === 'JP' ? 'ja' : country === 'TW' ? 'zh' : 'en';
-  const data = await json(endpoint(`https://${lang}.wikipedia.org/w/api.php`, {
-    action: 'query', titles: title, redirects: 1, format: 'json', formatversion: 2, origin: '*',
-    prop: 'pageimages|description|pageprops', piprop: 'thumbnail', pithumbsize: 600, pilicense: 'free',
-  }), 2_800, signal);
-  const query = data.query;
-  const page = query?.pages?.length === 1 ? query.pages[0] : null;
-  const music = /music|singer|songwriter|composer|band|rapper|disc jockey|\bDJ\b|歌手|音樂|音乐|音楽|樂隊|乐队|樂團|乐团|作曲|バンド|ミュージシャン/iu;
-  if (!page || page.missing || Object.hasOwn(page.pageprops || {}, 'disambiguation') || !music.test(page.description || '')) return [];
-  const sameName = normalized(page.title) === normalized(title) || query.redirects?.some((redirect) =>
-    normalized(redirect.from) === normalized(title) && normalized(redirect.to) === normalized(page.title));
-  const image = safeUrl(page.thumbnail?.source);
-  if (!sameName || !image || new URL(image).hostname !== 'upload.wikimedia.org') return [];
-  return [{ image }];
+function exactArtistPortrait(choices, identity) {
+  const names = itemNames(identity);
+  const matches = choices.filter((item) => itemNames(item).some((name) => names.includes(name)));
+  const withImage = matches.filter((item) => item.image);
+  if (matches.length === 1) return withImage;
+  const verified = matches.filter((item) => item.verified);
+  return verified.length === 1 && verified[0].image ? verified : [];
 }
 
-export async function findCatalogArtwork({ type, title, creator, date, signal, accept = () => true }) {
+export async function findArtistPortraits(item, { signal, accept = () => true } = {}) {
+  if (!normalized(item.title) || signal?.aborted) return [];
+  const known = knownArtistProfile(item);
+  const matching = known ? Promise.resolve([known])
+    : artistProfiles(item.title).then((profiles) => profiles.filter((profile) => profileMatch(profile, item)));
+  const catalogPhoto = matching.then(async (profiles) => {
+    if (signal?.aborted || profiles.length !== 1) return [];
+    const [profile] = profiles;
+    const photo = await profilePortrait(profile);
+    if (photo && accept(photo.image)) return [photo];
+    const alternate = [profile.title, profile.subtitle].find((name) =>
+      name && /\p{Script=Han}|[\u3040-\u30ff]/u.test(name) && normalized(name) !== normalized(known?.title || item.title));
+    if (!alternate || signal?.aborted) return [];
+    const results = await kugouSearch(true, parseMusicQuery(alternate, true));
+    return exactArtistPortrait(results, { title: profile.title, aliases: [profile.subtitle, ...(profile.aliases || [])].filter(Boolean) });
+  });
+  if (known?.portrait && accept(known.portrait.image)) return [known.portrait];
+  const identity = { ...item, aliases: [item.subtitle, known?.title, known?.subtitle, ...(known?.aliases || [])].filter(Boolean) };
+  const query = parseMusicQuery(known?.title || item.title, true);
+  const queries = [
+    catalogPhoto,
+    audioDb('search.php', { s: known?.subtitle || item.title }, true).then((results) => exactArtistPortrait(results, identity)),
+    kugouSearch(true, query).then((results) => exactArtistPortrait(results, identity)),
+    audiusSearch(true, item.title, { signal, timeout: 2_600 }).then((results) =>
+      exactArtistPortrait(results.filter((result) => result.verified), identity)),
+  ];
+  const settled = await Promise.allSettled(queries);
+  return resultsOf(settled).filter(({ image }) => image && accept(image));
+}
+
+export async function findCatalogArtwork({ type, item, title, creator, date, signal, accept = () => true }) {
   const identity = { title: text(title).slice(0, 240), creator: text(creator).slice(0, 160), date: text(date) };
   if (!normalized(identity.title) || signal?.aborted) return [];
   if (type === 'artist') {
-    const verified = audiusSearch(true, identity.title, { signal, timeout: 2_600 }).then((entries) => {
-      const matches = entries.filter((entry) => entry.verified && itemNames(entry).includes(normalized(identity.title)));
-      return new Set(matches.map((entry) => entry.externalId)).size === 1 ? matches.filter((entry) => entry.image) : [];
-    });
-    const sources = await Promise.allSettled([verified, wikiArtistArtwork(identity.title, signal)]);
-    return sources.flatMap((result) => result.status === 'fulfilled' ? result.value.map((item) => item.image).filter(accept) : []);
+    const portraits = await findArtistPortraits({ ...item, ...identity }, { signal, accept });
+    return portraits.map(({ image }) => image);
   }
   if (!normalized(identity.creator)) return [];
   const apple = await appleAlbumArtwork(identity, signal, accept).catch(() => []);
@@ -587,7 +625,9 @@ export async function findCatalogArtwork({ type, title, creator, date, signal, a
 function sameItem(left, right, artist) {
   if (left.source === right.source && left.externalId === right.externalId) return true;
   if (left.verified === false || right.verified === false) return false;
+  if (artist && left.profile && right.profile) return left.profile.id === right.profile.id;
   if (left.brainzId && right.brainzId) return left.brainzId === right.brainzId;
+  if (artist && left.appleArtistId && right.appleArtistId) return left.appleArtistId === right.appleArtistId;
   if (!itemNames(left).some((name) => itemNames(right).includes(name))) return false;
   if (artist) return left.source !== right.source && (!left.creator || !right.creator || normalized(left.creator) === normalized(right.creator));
   if (left.releaseType && right.releaseType && left.releaseType !== right.releaseType) return false;
@@ -606,16 +646,46 @@ function merge(item, other) {
   if (other.source !== item.source && other.url && !item.relatedSources?.some(({ source }) => source === other.source)) {
     item.relatedSources = [...(item.relatedSources || []), { source: other.source, url: other.url }];
   }
-  for (const field of ['creator', 'description', 'date', 'genre', 'image', 'releaseType']) {
+  for (const field of ['creator', 'subtitle', 'description', 'date', 'genre', 'image', 'releaseType']) {
     if (!item[field] && other[field]) {
       item[field] = other[field];
       if (other[`${field}Source`]) item[`${field}Source`] = other[`${field}Source`];
+      if (field === 'image' && other.imageSourceUrl) item.imageSourceUrl = other.imageSourceUrl;
     }
   }
   if (item.imageSource === labels.musicbrainz && other.image && other.imageSource !== labels.musicbrainz) {
     item.image = other.image;
     item.imageSource = other.imageSource;
   }
+}
+
+function itemFromArtistProfile(profile, source) {
+  const apple = profile.appleIds?.[0];
+  const brainz = profile.brainzIds?.[0];
+  const catalog = source === 'all' ? apple ? 'apple' : profile.reference ? 'official' : 'wikidata' : source;
+  if ((catalog === 'apple' && !apple) || (catalog === 'musicbrainz' && !brainz)) return null;
+  if (!['apple', 'musicbrainz', 'official', 'wikidata'].includes(catalog)) return null;
+  const url = catalog === 'apple' ? `https://music.apple.com/${profile.storefront || storefront(profile.title).toLowerCase()}/artist/${apple}`
+    : catalog === 'musicbrainz' ? `https://musicbrainz.org/artist/${brainz}`
+      : profile.reference || `https://www.wikidata.org/wiki/${profile.id}`;
+  const item = makeItem(catalog, catalog === 'apple' ? apple : catalog === 'musicbrainz' ? brainz : profile.id, {
+    title: profile.title, creator: profile.creator || '', genre: profile.genre || '',
+    subtitle: profile.subtitle, description: profile.description || '', url,
+    appleArtistId: apple, brainzId: brainz, verified: true,
+    relatedSources: profile.reference && profile.reference !== url ? [{ source: '音乐人资料', url: profile.reference }] : [],
+  });
+  return withArtistProfile(item, profile);
+}
+
+function withArtistProfile(item, profile) {
+  if (!profile) return item;
+  const names = [profile.title, profile.subtitle, ...(profile.aliases || [])].filter(Boolean);
+  const subtitle = item.subtitle || [profile.subtitle, profile.title]
+    .find((name) => name && normalized(name) !== normalized(item.title));
+  return {
+    ...item, profile, subtitle, aliases: [...new Set([...(item.aliases || []), ...names])],
+    ...(!item.image && profile.portrait ? profile.portrait : {}),
+  };
 }
 
 async function present(items, artist) {
@@ -634,8 +704,12 @@ async function present(items, artist) {
         item.imageSource = portrait.imageSource || portrait.source;
       }
     }
+    await Promise.all(items.filter((item) => !item.image && item.profile?.file).slice(0, 3).map(async (item) => {
+      const portrait = await profilePortrait(item.profile);
+      if (portrait) Object.assign(item, portrait);
+    }));
   }
-  return items.map(({ aliases, creatorAliases, brainzId, appleArtistId, verified, releaseType, matchedTracks, ...item }) =>
+  return items.map(({ aliases, creatorAliases, brainzId, appleArtistId, verified, releaseType, matchedTracks, profile, ...item }) =>
     matchedTracks?.[0] ? { ...item, matchedTrack: matchedTracks[0] } : item);
 }
 
@@ -690,6 +764,7 @@ async function catalogSearch(artist, query, source) {
   const han = /\p{Script=Han}/u.test(query.plain);
   const earlyKugou = !tracksFirst && han && trackOrder.includes('kugou') ? trackRequests(['kugou']) : null;
   const earlyTracks = tracksFirst ? trackRequests(trackOrder) : null;
+  const profileLookup = artist ? artistProfiles(query.plain) : Promise.resolve([]);
   const initial = tracksFirst ? order.filter((provider) => provider === 'netease') : order;
   const responses = await Promise.allSettled(initial.map(request));
   const direct = resultsOf(responses);
@@ -703,7 +778,11 @@ async function catalogSearch(artist, query, source) {
     }
     if (earlyKugou) responses.push(...await earlyKugou);
   }
-  let ranked = rankedMatches(resultsOf(responses), query, artist, source);
+  const profiles = await profileLookup;
+  const artistItems = profiles.map((profile) => itemFromArtistProfile(profile, source)).filter(Boolean);
+  const available = resultsOf(responses).map((item) => withArtistProfile(item,
+    artist ? profiles.find((profile) => profileMatch(profile, item)) : undefined));
+  let ranked = rankedMatches([...artistItems, ...available], query, artist, source);
   if (!ranked.length && !query.song && order.includes('musicbrainz')) {
     const suggested = await brainzSpelling(artist, query).catch(() => []);
     ranked = rankedMatches(suggested, query, artist, source);

@@ -1,6 +1,6 @@
-import { art, createApp, esc, sourceLink } from '../app.js?v=6';
+import { art, createApp, esc, sourceLink } from '../app.js?v=7';
 import { setMusicSize } from '../music-navigation.js';
-import { bindMusicShare } from '../share-actions.js?v=6';
+import { bindMusicShare } from '../share-actions.js?v=7';
 import { applyPalette } from './palette.js';
 
 const board = document.body.dataset.board;
@@ -134,10 +134,14 @@ rail.addEventListener('click', (event) => {
 
 const app = createApp(board, ({ items }) => {
   const offset = rail.scrollLeft;
+  const openerId = opener?.dataset.id;
   count.textContent = `${items.length} / ${app.limit}`;
   rail.innerHTML = items.length ? items.map((item) => `<button class="poster-card" data-action="poster" data-id="${esc(item.id)}" aria-haspopup="dialog">${cover(item)}</button>`).join('') : `<p class="poster-empty">${isAlbum ? '专辑' : '音乐人'}收藏为空。</p>`;
   rail.scrollLeft = offset;
-  for (const card of rail.querySelectorAll('.poster-card')) applyPalette(card, (palette) => applyTone(card, palette));
+  for (const card of rail.querySelectorAll('.poster-card')) {
+    if (openerId && card.dataset.id === openerId) opener = card;
+    applyPalette(card, (palette) => applyTone(card, palette));
+  }
   showPosition();
 });
 
@@ -257,6 +261,7 @@ app.on('poster', (_id, item, card) => {
     <div class="poster-facts">${item.genre ? `<p class="poster-genre">${esc(item.genre)}</p>` : ''}
     ${!isAlbum && item.creator !== origin && item.creator ? `<p class="poster-fact">${esc(item.creator)}</p>` : ''}
     ${item.note ? `<p class="poster-note">${esc(item.note)}</p>` : ''}
+    ${!isAlbum && item.imageSourceUrl ? `<p class="poster-fact">${sourceLink(item.imageSourceUrl, '照片原站')}</p>` : ''}
     </div></div></div><div class="poster-detail-actions">${sourceLink(item.url, item.source)}<button type="button" data-action="edit" data-id="${esc(item.id)}">编辑</button><button type="button" data-action="remove" data-id="${esc(item.id)}">移除</button></div></article></div>`;
   const pair = detail.querySelector('.poster-pair');
   const front = detail.querySelector('.poster-front');

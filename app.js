@@ -24,11 +24,16 @@ export function art(item, extra = '', eager = false) {
   const bundled = /^\/media\/[\w.-]+$/.test(value);
   const local = localServer && /^\/artwork\/[\w.-]+$/.test(value);
   const image = cached ? item.imageData : bundled || local ? new URL(value.slice(1), import.meta.url).href : safeLink(value);
-  return `<span class="artwork ${extra}" aria-hidden="true">${image ? `<img alt="" src="${esc(image)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : ''}</span>`;
+  const portrait = item?.artistPortraitId ? ` data-artist-portrait="${esc(item.artistPortraitId)}"` : '';
+  return `<span class="artwork ${extra}" aria-hidden="true"${portrait}>${image ? `<img alt="" src="${esc(image)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : ''}</span>`;
 }
 
 document.addEventListener('error', (event) => {
-  if (event.target.matches?.('.artwork img')) event.target.remove();
+  const image = event.target;
+  if (!image.matches?.('.artwork img')) return;
+  const artistId = image.parentElement?.dataset.artistPortrait;
+  if (artistId) document.dispatchEvent(new CustomEvent('artistportraitmissing', { detail: artistId }));
+  image.remove();
 }, true);
 
 export const meta = (...values) => values.filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('');
@@ -85,6 +90,31 @@ function musicLimit(search = window.location.search) {
   return ['15', '20', '30'].includes(value) ? Number(value) : 10;
 }
 
+async function usableArtistPortrait(item) {
+  const { findArtistPortraits } = await import('./music-browser.js?v=7');
+  const existing = safeLink(item.image);
+  const choices = await findArtistPortraits(item, { accept: (image) => image !== existing });
+  for (const { image, imageSource, imageSourceUrl } of choices) {
+    if (!safeLink(image)) continue;
+    const available = await new Promise((resolve) => {
+      const preview = new Image();
+      const finish = (ready) => {
+        clearTimeout(timer);
+        preview.onload = null;
+        preview.onerror = null;
+        if (!ready) preview.removeAttribute('src');
+        resolve(ready);
+      };
+      const timer = setTimeout(() => finish(false), 1_800);
+      preview.onload = () => finish(preview.naturalWidth > 0);
+      preview.onerror = () => finish(false);
+      preview.src = image;
+    });
+    if (available) return { image, imageSource, imageSourceUrl, imageData: '', remoteImage: image };
+  }
+  return null;
+}
+
 export function createApp(board, draw) {
   const name = { albums: '专辑', artists: '音乐人', works: '作品' }[board];
   const isWorks = board === 'works';
@@ -105,10 +135,55 @@ export function createApp(board, draw) {
   let boardData;
   let pending = false;
   const events = new Map();
+  const artistPortraits = new Map();
+  const portraitQueue = [];
+  let portraitWorkers = 0;
+  let portraitFrame = 0;
+
+  const portraitKey = (item) => JSON.stringify([item.id, item.title, item.subtitle, item.url, item.image, Boolean(item.imageData)]);
+  function withPortrait(item) {
+    return { ...item, ...artistPortraits.get(portraitKey(item)), artistPortraitId: item.id };
+  }
+
+  function runPortraitQueue() {
+    while (portraitWorkers < 3 && portraitQueue.length) {
+      const { item, key } = portraitQueue.shift();
+      portraitWorkers++;
+      usableArtistPortrait(item).then((portrait) => {
+        if (!portrait) return;
+        artistPortraits.set(key, portrait);
+        if (!boardData?.items.some((entry) => portraitKey(entry) === key) || portraitFrame) return;
+        portraitFrame = requestAnimationFrame(() => {
+          portraitFrame = 0;
+          update();
+        });
+      }).catch(() => {}).finally(() => {
+        portraitWorkers--;
+        runPortraitQueue();
+      });
+    }
+  }
+
+  function queuePortrait(item) {
+    const key = portraitKey(item);
+    if (artistPortraits.has(key)) return;
+    artistPortraits.set(key, null);
+    portraitQueue.push({ item, key });
+    runPortraitQueue();
+  }
+
+  if (board === 'artists') {
+    document.addEventListener('artistportraitmissing', (event) => {
+      const item = boardData?.items.find(({ id }) => id === event.detail);
+      if (item) queuePortrait(item);
+    });
+  }
 
   function itemsInView() {
     if (!boardData) return [];
-    return isWorks ? boardData.items : musicItemsAtLimit(boardData, limit, board);
+    if (isWorks) return boardData.items;
+    const items = musicItemsAtLimit(boardData, limit, board);
+    return board === 'artists' ? items.map(withPortrait) : items;
   }
 
   function canPickMusic() {
@@ -129,6 +204,11 @@ export function createApp(board, draw) {
       pickerButton.textContent = `挑选 Top ${limit}`;
     }
     draw(isWorks ? boardData : { ...boardData, items });
+    if (board === 'artists') {
+      for (const item of items) {
+        if (!item.image && !item.imageData) queuePortrait(item);
+      }
+    }
   }
 
   async function save(items, demo = boardData.demo, selections = boardData[selectionField]) {
@@ -156,10 +236,10 @@ export function createApp(board, draw) {
 
   async function showMusicPicker() {
     if (!canPickMusic()) return;
-    const { openMusicPicker } = await import('./album-picker.js?v=6');
+    const { openMusicPicker } = await import('./album-picker.js?v=7');
     openMusicPicker({
       board,
-      items: boardData.items,
+      items: board === 'artists' ? boardData.items.map(withPortrait) : boardData.items,
       selectedIds: itemsInView().map(({ id }) => id),
       limit,
       save: saveMusicSelection,
@@ -205,7 +285,7 @@ export function createApp(board, draw) {
       ${item.note ? `<p class="dialog-copy">${esc(item.note)}</p>` : ''}
       <p>${sourceLink(item.url, item.source)}</p>
       ${item.relatedSources?.length ? `<div class="related-sources">${item.relatedSources.map((entry) => sourceLink(entry.url, entry.source)).join('')}</div>` : ''}
-      ${item.imageSource && item.imageSource !== item.source ? `<p class="dialog-copy">图片来源 ${esc(item.imageSource)}</p>` : ''}
+      ${item.imageSource && item.imageSource !== item.source ? `<p class="dialog-copy">图片来源 ${sourceLink(item.imageSourceUrl, item.imageSource) || esc(item.imageSource)}</p>` : ''}
     </div></div><div class="dialog-actions">${actionButton('移除', 'remove', item.id, 'danger left')}${actionButton('编辑资料', 'edit', item.id)}</div>`);
   }
 
@@ -253,13 +333,13 @@ export function createApp(board, draw) {
           const { searchBangumi } = await import('./bangumi.js');
           result = await searchBangumi({ query, category: filter });
         } else {
-          const { searchMusicBrowser } = await import('./music-browser.js?v=6');
+          const { searchMusicBrowser } = await import('./music-browser.js?v=7');
           result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query, source: filter });
         }
         if (!form.isConnected) return;
         const results = result.results ?? [];
         status.innerHTML = `${esc(result.warning || (results.length ? `找到 ${results.length} 条结果` : '没有匹配的条目。可以尝试其他名称或手动录入。'))} ${sourceLink(result.sourceUrl, '原站')}`;
-        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small>${item.matchedTrack ? `<small>收录《${esc(item.matchedTrack)}》</small>` : ''}</span><span class="result-source">${esc(item.source)}${item.relatedSources?.length ? `<small>${esc(item.relatedSources.map((entry) => entry.source).join(' · '))}</small>` : ''}</span></button></li>`).join('');
+        list.innerHTML = results.map((item, index) => `<li><button class="search-result" type="button" data-result="${index}">${art(item)}<span><strong>${esc(item.title)}</strong><small>${meta(item.subtitle, item.creator, year(item), item.genre ?? item.category).replaceAll('</span><span>', '</span> · <span>')}</small>${item.matchedTrack ? `<small>收录《${esc(item.matchedTrack)}》</small>` : ''}</span><span class="result-source">${esc(item.source)}${item.relatedSources?.length ? `<small>${esc(item.relatedSources.map((entry) => entry.source).join(' · '))}</small>` : ''}</span></button></li>`).join('');
         for (const button of list.querySelectorAll('[data-result]')) {
           button.addEventListener('click', () => {
             const { matchedTrack, ...item } = results[Number(button.dataset.result)];
@@ -375,7 +455,8 @@ export function createApp(board, draw) {
     const item = boardData.items.find((entry) => entry.id === id);
     if (!handler || id && !item) return;
     try {
-      await handler(id, item, button);
+      const entry = board === 'artists' && item && ['detail', 'poster'].includes(action) ? withPortrait(item) : item;
+      await handler(id, entry, button);
     } catch (error) {
       if (dialog.open) {
         let message = dialog.querySelector('.form-error');

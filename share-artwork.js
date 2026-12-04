@@ -95,7 +95,7 @@ function alternateImage(value) {
 
 async function lookupCatalogArtwork(options) {
   try {
-    const { findCatalogArtwork } = await import('./music-browser.js?v=6');
+    const { findCatalogArtwork } = await import('./music-browser.js?v=7');
     return await findCatalogArtwork?.(options) ?? [];
   } catch {
     return [];
@@ -115,7 +115,7 @@ export async function findAlternateCovers(item, board, { signal, exclude } = {})
   if (preferred && !seen.has(preferred)) return unique([preferred, archive]);
   if (deadline.aborted) return unique([archive]);
   const discovered = await lookupCatalogArtwork({
-    type: album ? 'album' : 'artist', title: item.title, creator: item.creator, date: item.date, signal: deadline,
+    type: album ? 'album' : 'artist', item, title: item.title, creator: item.creator, date: item.date, signal: deadline,
     accept: (value) => { const url = alternateImage(value); return Boolean(url && !seen.has(url)); },
   });
   return unique([...discovered, archive]).slice(0, 4);
