@@ -36,6 +36,8 @@
   --trace-hold: 400ms;
   --trace-settle: 190ms;
   --trace-settle-delay: calc(var(--trace-draw) + var(--trace-hold));
+  --trace-selected-stroke: color-mix(in srgb, var(--accent) 72%, var(--panel));
+  --trace-selected-width: 1.4px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -135,8 +137,8 @@
   /* The path spans 96 of the 100 viewBox units. Put its stroke on the artwork edge. */
   transform: scale(calc(100 / 96));
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 1px;
+  stroke: var(--trace-selected-stroke);
+  stroke-width: var(--trace-selected-width);
   stroke-linecap: round;
   opacity: 0;
   pointer-events: none;
@@ -213,8 +215,8 @@
     filter: drop-shadow(0 0 3px #baf4e8);
   }
   to {
-    stroke: var(--accent);
-    stroke-width: 1px;
+    stroke: var(--trace-selected-stroke);
+    stroke-width: var(--trace-selected-width);
     filter: drop-shadow(0 0 0 transparent);
   }
 }
