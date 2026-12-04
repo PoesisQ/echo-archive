@@ -1,6 +1,6 @@
-import { art, createApp, esc, sourceLink } from '../app.js?v=5';
+import { art, createApp, esc, sourceLink } from '../app.js?v=6';
 import { setMusicSize } from '../music-navigation.js';
-import { bindMusicShare } from '../share-actions.js?v=5';
+import { bindMusicShare } from '../share-actions.js?v=6';
 import { applyPalette } from './palette.js';
 
 const board = document.body.dataset.board;
