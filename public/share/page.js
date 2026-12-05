@@ -1,5 +1,5 @@
 import { readShareFragment } from '../share-codec.js?v=2';
-import { bindPosterDetail } from '../b/poster-detail.js?v=2';
+import { bindPosterDetail } from '../b/poster-detail.js?v=3';
 import { esc } from '../markup.js';
 import { savedMusicLinks } from '../music-sources.js';
 import { readPublishedFragment } from '../short-share.js?v=1';

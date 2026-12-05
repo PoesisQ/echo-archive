@@ -2,7 +2,7 @@ import { art, createApp, esc, sourceLink } from '../app.js?v=9';
 import { setMusicSize } from '../music-navigation.js';
 import { bindMusicShare } from '../share-actions.js?v=10';
 import { applyPalette } from './palette.js';
-import { applyTone, bindPosterDetail } from './poster-detail.js?v=2';
+import { applyTone, bindPosterDetail } from './poster-detail.js?v=3';
 
 const board = document.body.dataset.board;
 const isAlbum = board === 'albums';
