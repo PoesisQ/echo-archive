@@ -1,4 +1,4 @@
-import { dialog, openDialog } from './app.js?v=8';
+import { dialog, openDialog } from './app.js?v=9';
 
 export function bindMusicShare(app, board) {
   app.on('share-music', () => {
@@ -28,7 +28,7 @@ function showShare(collection) {
   });
   openDialog('分享收藏', `
     <div class="share-panel">
-      <p class="dialog-copy">分享当前 Top ${collection.limit} 中的 ${collection.items.length} 条收藏。朋友圈长图带有「做我的收藏」二维码。</p>
+      <p class="dialog-copy">分享当前 Top ${collection.limit} 中的 ${collection.items.length} 条收藏。长图二维码会打开这份收藏。</p>
       ${onlyLocalCover ? '<p class="dialog-copy">本地上传的封面会出现在分享图里。展示链接只显示可公开访问的图片。</p>' : ''}
       <label class="field">署名或标题（选填）<input name="share-name" maxlength="48" placeholder="例如 小徐的 2026 收藏"></label>
       <div class="share-actions">
@@ -46,7 +46,9 @@ function showShare(collection) {
           <button class="button" type="button" data-share-native hidden>分享图片</button>
         </div>
         <p class="dialog-copy">保存或长按下面的图片，就可以发到朋友圈。</p>
-        <img alt="显示当前收藏和扫码创建入口的分享长图">
+        <div class="share-poster-preview"><img alt="当前收藏的分享长图，底部二维码可打开这份收藏">
+          <a class="share-poster-qr" target="_blank" rel="noreferrer" aria-label="打开二维码对应的收藏"></a>
+        </div>
       </div>
     </div>`);
 
@@ -59,16 +61,34 @@ function showShare(collection) {
   const linkField = linkBox.querySelector('input');
   const preview = panel.querySelector('.share-preview');
   const previewImage = preview.querySelector('img');
-  const download = preview.querySelector('a');
+  const download = preview.querySelector('[download]');
+  const qrLink = preview.querySelector('.share-poster-qr');
   const shareNative = preview.querySelector('[data-share-native]');
   let change = 0;
   let posterUrl;
   let posterFile;
   let generation;
+  let prepared;
 
   const current = (version) => panel.isConnected && dialog.open && change === version;
   const parameters = () => ({ ...collection, name: name.value.trim() });
   const filename = `${collection.board === 'albums' ? 'Album' : 'Artist'}-Top-${collection.limit}.jpg`;
+
+  function shareLink(version, snapshot) {
+    if (prepared?.version === version) return prepared.promise;
+    const promise = import('./share-link.js?v=1').then(({ prepareShareLink }) => prepareShareLink(snapshot)).catch((error) => {
+      if (prepared?.version === version) prepared = undefined;
+      throw error;
+    });
+    prepared = { version, promise };
+    return promise;
+  }
+
+  function exposeLink(url) {
+    linkField.value = url;
+    linkBox.querySelector('a').href = url;
+    linkBox.hidden = false;
+  }
 
   function showStatus(message, isError = false) {
     status.hidden = !message;
@@ -83,6 +103,7 @@ function showShare(collection) {
     preview.hidden = true;
     previewImage.removeAttribute('src');
     download.removeAttribute('href');
+    qrLink.removeAttribute('href');
   }
 
   function cancelPoster() {
@@ -105,12 +126,9 @@ function showShare(collection) {
     copy.disabled = true;
     showStatus('正在生成展示链接…');
     try {
-      const { makeShareUrl } = await import('./share-codec.js');
-      const url = await makeShareUrl(snapshot);
+      const { url } = await shareLink(version, snapshot);
       if (!current(version)) return;
-      linkField.value = url;
-      linkBox.querySelector('a').href = url;
-      linkBox.hidden = false;
+      exposeLink(url);
       try {
         await navigator.clipboard.writeText(url);
         if (current(version)) showStatus('链接已复制。收到的人可以查看，也可以创建自己的收藏。');
@@ -136,10 +154,13 @@ function showShare(collection) {
     generate.disabled = true;
     showStatus('正在读取封面并生成分享图…');
     try {
-      const { createSharePoster } = await import('./share-poster.js?v=8').catch(() => {
+      const { createSharePoster } = await import('./share-poster.js?v=9').catch(() => {
         throw new Error('海报模块暂时无法加载，请刷新页面后重试。');
       });
-      const { blob, missingCovers } = await createSharePoster(snapshot, covers, controller.signal);
+      const sharing = await shareLink(version, snapshot);
+      if (!current(version)) return;
+      exposeLink(sharing.url);
+      const { blob, missingCovers, shareUrl, qrArea } = await createSharePoster(snapshot, covers, controller.signal, sharing);
       if (!current(version)) return;
       clearPoster();
       posterUrl = URL.createObjectURL(blob);
@@ -147,11 +168,14 @@ function showShare(collection) {
       previewImage.src = posterUrl;
       download.href = posterUrl;
       download.download = filename;
+      qrLink.href = shareUrl;
+      for (const [property, fraction] of Object.entries(qrArea)) qrLink.style[property] = `${fraction * 100}%`;
       shareNative.hidden = !(navigator.share && navigator.canShare?.({ files: [posterFile] }));
       preview.hidden = false;
-      showStatus(missingCovers
+      const outcome = missingCovers
         ? `分享图已生成。有 ${missingCovers} 张封面暂时无法导出，可重试或在对应条目里上传本地图片。`
-        : '分享图已生成。');
+        : '分享图已生成。';
+      showStatus(sharing.compact ? outcome + ' 二维码保留全部条目，部分图片和附加资料已精简。' : outcome);
     } catch (error) {
       if (current(version)) showStatus(error.message || '分享图生成失败，请重试。', true);
     } finally {

@@ -1,12 +1,12 @@
 import { localServer } from './runtime.js';
 import { browserStore } from './browser-store.js?v=5';
 import { musicItemsAtLimit, musicSelectionField, musicSelectionSizes, normalizeMusicSelections } from './album-selection.js?v=5';
+import { esc } from './markup.js';
 
 export const dialog = document.querySelector('#dialog');
 export const categories = ['动画', '电影', '书籍', '游戏', '音乐', '剧集', '其他'];
 
-const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => entities[character]);
+export { esc };
 export const rank = (position) => String(position + 1).padStart(2, '0');
 
 function safeLink(value) {
@@ -91,7 +91,7 @@ function musicLimit(search = window.location.search) {
 }
 
 async function usableArtistPortrait(item) {
-  const { findArtistPortraits } = await import('./music-browser.js?v=8');
+  const { findArtistPortraits } = await import('./music-browser.js?v=9');
   const existing = safeLink(item.image);
   const choices = await findArtistPortraits(item, { accept: (image) => image !== existing });
   for (const { image, imageSource, imageSourceUrl } of choices) {
@@ -236,7 +236,7 @@ export function createApp(board, draw) {
 
   async function showMusicPicker() {
     if (!canPickMusic()) return;
-    const { openMusicPicker } = await import('./album-picker.js?v=8');
+    const { openMusicPicker } = await import('./album-picker.js?v=9');
     openMusicPicker({
       board,
       items: board === 'artists' ? boardData.items.map(withPortrait) : boardData.items,
@@ -333,7 +333,7 @@ export function createApp(board, draw) {
           const { searchBangumi } = await import('./bangumi.js');
           result = await searchBangumi({ query, category: filter });
         } else {
-          const { searchMusicBrowser } = await import('./music-browser.js?v=8');
+          const { searchMusicBrowser } = await import('./music-browser.js?v=9');
           result = await searchMusicBrowser({ type: board === 'albums' ? 'album' : 'artist', query, source: filter });
         }
         if (!form.isConnected) return;
@@ -365,6 +365,8 @@ export function createApp(board, draw) {
     }
     const filled = replacements.length > 0;
     const field = (key, label, options = '') => `<label class="field">${label}<input name="${key}" value="${esc(item[key])}" ${options}></label>`;
+    const platformNames = new Set(['Spotify', 'QQ 音乐', '网易云音乐', 'RYM', 'Rate Your Music']);
+    const platformUrls = (item.relatedSources || []).filter((entry) => platformNames.has(entry?.source)).map(({ url }) => url).join('\n');
     const dateLabel = board === 'artists' ? '出道或成立年份' : '发行或上映日期';
     openDialog(`${editing ? '编辑' : '录入'}${name}`, `<form class="entry-form">
       <div class="form-grid">
@@ -376,6 +378,9 @@ export function createApp(board, draw) {
       ${field('image', board === 'artists' ? '照片链接' : '封面链接', 'placeholder="https://…"')}
       <label class="field">或选择本地图片<input name="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
       ${isWorks ? `<label class="field full">作品简介<textarea name="description" maxlength="3000">${esc(item.description)}</textarea></label>` : ''}
+      ${isWorks ? '' : `<details class="field full music-platform-fields"><summary>其他平台链接</summary>
+        <label>Spotify、QQ 音乐、网易云音乐或 RYM 的详情页，每行一条<textarea name="platformUrls" rows="3" maxlength="6500">${esc(platformUrls)}</textarea></label>
+      </details>`}
       <label class="field full">我的笔记<textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
       ${isWorks && !editing ? '<label class="field">初始推荐指数（可稍后打分）<input name="initialScore" type="number" min="0" max="10" step="0.1" placeholder="0–10"></label>' : ''}
       ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...replacements.map((current, index) => [current.id, unranked || replacements !== visible ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
@@ -394,6 +399,15 @@ export function createApp(board, draw) {
           if (data.has(key)) saved[key] = data.get(key).trim();
         }
         if (!saved.title) throw new Error('请填写名称。');
+        const destinations = data.get('platformUrls')?.trim() || '';
+        if (!isWorks && (destinations || platformUrls)) {
+          const { distinctMusicLinks, musicDestination } = await import('./music-sources.js');
+          const destinationsList = destinations.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+          const links = destinationsList.map((url) => musicDestination(url, board));
+          if (links.some((link) => !link)) throw new Error(`请填写对应${name}的详情页地址，每行一条。`);
+          const rest = (item.relatedSources || []).filter((entry) => !musicDestination(entry?.url, board));
+          saved.relatedSources = [...distinctMusicLinks(links), ...rest].slice(0, 8);
+        }
         const file = data.get('imageFile');
         if (file.size) {
           if (file.size > 10 * 1024 * 1024) throw new Error('图片大小需要在 10 MB 以内。');

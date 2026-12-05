@@ -7,9 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="看看朋友收藏的音乐，创建自己的 Top 收藏。">
   <title>我喜欢的音乐</title>
-  <link rel="stylesheet" href="../style.css">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./page.js"></script>
+  <link rel="stylesheet" href="../style.css?v=9">
+  <link rel="stylesheet" href="../b/style.css">
+  <link rel="stylesheet" href="../b/detail.css">
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./page.js?v=2"></script>
 </head>
 <body class="share-page">
   <a class="skip" href="#main">跳到内容</a>
@@ -19,7 +21,7 @@
       <a class="button primary share-create" id="create-collection" href="../b/albums/?limit=10">做我的 Top 10</a>
     </div>
   </header>
-  <main class="share-wrap" id="main">
+  <main class="share-wrap" id="main" tabindex="-1">
     <h1 class="share-heading" id="collection-title">音乐收藏</h1>
     <p class="share-status" id="share-status" role="status">正在打开收藏…</p>
     <section class="share-gallery" id="share-gallery" aria-labelledby="collection-title" hidden>
@@ -27,5 +29,6 @@
     </section>
     <noscript><p class="share-status">启用 JavaScript 后即可查看分享的收藏。</p></noscript>
   </main>
+  <dialog id="poster-detail" aria-labelledby="poster-title"></dialog>
 </body>
 </html>

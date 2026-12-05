@@ -19,7 +19,7 @@ if (!artwork.every((path) => /^\/media\/work-[\w-]+\.jpg$/.test(path))) {
 }
 
 const files = [
-  'album-selection.js', 'app.js', 'bangumi.js', 'browser-store.js', 'runtime.js', 'style.css',
+  'album-selection.js', 'app.js', 'bangumi.js', 'browser-store.js', 'markup.js', 'runtime.js', 'style.css',
   'works/index.html', 'works/style.css', 'works/page.js', 'works/chart.js', 'data/works.json',
   'fonts/dm-sans.woff2', 'fonts/instrument.woff2', 'fonts/instrument-italic.woff2',
   'fonts/DM-Sans-OFL.txt', 'fonts/Instrument-Serif-OFL.txt',
