@@ -32,12 +32,12 @@ function showShare(collection) {
       ${onlyLocalCover ? '<p class="dialog-copy">本地上传的封面会出现在分享图里。展示链接只显示可公开访问的图片。</p>' : ''}
       <label class="field">署名或标题（选填）<input name="share-name" maxlength="48" placeholder="例如 小徐的 2026 收藏"></label>
       <div class="share-actions">
-        <button class="button" type="button" data-share-copy>复制展示链接</button>
+        <button class="button" type="button" data-share-copy>复制短链接</button>
         <button class="button primary" type="button" data-share-poster>生成朋友圈长图</button>
       </div>
       <p class="share-status" role="status" hidden></p>
       <div class="share-link" hidden>
-        <label class="field">展示链接<input name="share-url" type="url" readonly></label>
+        <label class="field">展示短链接<input name="share-url" type="url" readonly></label>
         <a class="text-link" target="_blank" rel="noreferrer">预览展示页</a>
       </div>
       <div class="share-preview" hidden>
@@ -76,7 +76,7 @@ function showShare(collection) {
 
   function shareLink(version, snapshot) {
     if (prepared?.version === version) return prepared.promise;
-    const promise = import('./share-link.js?v=1').then(({ prepareShareLink }) => prepareShareLink(snapshot)).catch((error) => {
+    const promise = import('./share-link.js?v=2').then(({ prepareShareLink }) => prepareShareLink(snapshot)).catch((error) => {
       if (prepared?.version === version) prepared = undefined;
       throw error;
     });
@@ -124,7 +124,7 @@ function showShare(collection) {
     const version = change;
     const snapshot = parameters();
     copy.disabled = true;
-    showStatus('正在生成展示链接…');
+    showStatus('正在生成短链接…');
     try {
       const { url } = await shareLink(version, snapshot);
       if (!current(version)) return;
@@ -154,7 +154,7 @@ function showShare(collection) {
     generate.disabled = true;
     showStatus('正在读取封面并生成分享图…');
     try {
-      const { createSharePoster } = await import('./share-poster.js?v=9').catch(() => {
+      const { createSharePoster } = await import('./share-poster.js?v=10').catch(() => {
         throw new Error('海报模块暂时无法加载，请刷新页面后重试。');
       });
       const sharing = await shareLink(version, snapshot);

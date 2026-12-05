@@ -1,7 +1,8 @@
 import { readShareFragment } from '../share-codec.js?v=2';
-import { bindPosterDetail } from '../b/poster-detail.js?v=1';
+import { bindPosterDetail } from '../b/poster-detail.js?v=2';
 import { esc } from '../markup.js';
 import { savedMusicLinks } from '../music-sources.js';
+import { readPublishedFragment } from '../short-share.js?v=1';
 
 const title = document.querySelector('#collection-title');
 const siteName = document.title;
@@ -186,7 +187,8 @@ async function showCollection() {
   const controller = new AbortController();
   collectionLoad = controller;
   if (detail.open) viewer.closeImmediately();
-  const fragment = window.location.hash;
+  const { hash, searchParams } = new URL(window.location.href);
+  const code = searchParams.get('s');
   title.textContent = '音乐收藏';
   document.title = siteName;
   gallery.hidden = true;
@@ -194,7 +196,7 @@ async function showCollection() {
   status.hidden = false;
   setCreateLink('albums', 10);
 
-  if (fragment.length < 2) {
+  if (code === null && hash.length < 2) {
     status.textContent = '打开朋友发来的完整分享链接，即可查看对方的收藏。';
     return;
   }
@@ -202,6 +204,7 @@ async function showCollection() {
   status.textContent = '正在打开收藏…';
   let collection;
   try {
+    const fragment = code === null ? hash : await readPublishedFragment(code, controller.signal);
     collection = await readShareFragment(fragment);
   } catch (error) {
     if (controller.signal.aborted) return;
