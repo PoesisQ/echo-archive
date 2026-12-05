@@ -1,9 +1,9 @@
-import { makeQrFragment, makeShareUrl, sharePage, snapshotForShare } from './share-codec.js?v=2';
+import { makeShareUrl, snapshotForShare } from './share-codec.js?v=2';
 import { musicDestination } from './music-sources.js';
-import { QrCode, QrSegment } from './vendor/qrcodegen.js';
+import { publishShare } from './short-share.js?v=1';
+import { QrCode } from './vendor/qrcodegen.js';
 
-const prefix = `${sharePage}#`;
-const prefixSegment = QrSegment.makeBytes(new TextEncoder().encode(prefix));
+const maximumStoredUrl = 7200;
 
 function condensed(snapshot, omitImages) {
   return {
@@ -28,24 +28,19 @@ function essentials(snapshot, keepDestinations) {
   };
 }
 
-export async function prepareShareLink(collection) {
+async function shareTarget(collection) {
   const snapshot = snapshotForShare(collection);
   const reduced = condensed(snapshot, true);
   const versions = [snapshot, condensed(snapshot, false), reduced, essentials(reduced, true), essentials(reduced, false)];
-  let previous = '';
   for (const [index, version] of versions.entries()) {
-    const fragment = await makeQrFragment(version).catch(() => '');
-    if (!fragment || fragment === previous) continue;
-    previous = fragment;
-    const segments = [prefixSegment, QrSegment.makeAlphanumeric(fragment)];
-    for (const correction of [QrCode.Ecc.MEDIUM, QrCode.Ecc.LOW]) {
-      try {
-        const qr = QrCode.encodeSegments(segments, correction);
-        return { url: prefix + fragment, qr, compact: index > 0 };
-      } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-      }
-    }
+    const target = await makeShareUrl(version).catch(() => '');
+    if (target && target.length <= maximumStoredUrl) return { target, compact: index > 0 };
   }
-  return { url: await makeShareUrl(collection), qr: null, compact: false };
+  throw new Error('这份收藏的文字太长，请缩短条目名称后重试。');
+}
+
+export async function prepareShareLink(collection) {
+  const { target, compact } = await shareTarget(collection);
+  const url = await publishShare(target);
+  return { url, qr: QrCode.encodeText(url, QrCode.Ecc.MEDIUM), compact };
 }

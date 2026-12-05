@@ -18,6 +18,7 @@ const coverTimeout = 4200;
 const coverConcurrency = 8;
 const paletteSample = 48;
 const qrQuietZone = 4;
+const qrMaxEdge = 220;
 const words = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
 const characters = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const closingMark = /^[、。，．！？；：）］｝〉》」』】〕〗〙〛”’…％]/u;
@@ -250,9 +251,9 @@ function drawCard(context, card, artwork, wave, isAlbum) {
 
 function qrLayout(qr) {
   const modules = qr.size + 2 * qrQuietZone;
-  const scale = Math.max(4, Math.min(6, Math.floor(460 / modules)));
+  const scale = Math.floor(qrMaxEdge / modules);
   const edge = modules * scale;
-  return { qr, scale, edge, height: Math.max(footerHeight, edge + 46) };
+  return { qr, scale, edge };
 }
 
 function drawQr(context, x, y, { qr, scale, edge }) {
@@ -291,7 +292,7 @@ function drawHeader(context, isAlbum, limit, count, nameLines) {
 
 function drawFooter(context, top, code) {
   const pill = '扫码看这份收藏';
-  const pillY = top + Math.floor(code.height / 2) - 42;
+  const pillY = top + Math.floor(footerHeight / 2) - 42;
   context.textBaseline = 'middle';
   context.font = `400 26px ${sans}`;
   roundedPath(context, margin, pillY, context.measureText(pill).width + 36, 47, 23);
@@ -306,7 +307,7 @@ function drawFooter(context, top, code) {
 
   const qrEdge = code.edge;
   const rightX = width - margin - qrEdge;
-  const qrY = top + Math.floor((code.height - qrEdge) / 2);
+  const qrY = top + Math.floor((footerHeight - qrEdge) / 2);
   roundedPath(context, rightX - 5, qrY - 5, qrEdge + 10, qrEdge + 10, 8);
   context.fillStyle = '#fff';
   context.fill();
@@ -324,10 +325,9 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const records = (items ?? []).filter((item) => text(item?.title)).slice(0, selectedLimit);
   if (!records.length) throw new Error('收藏中至少需要一个条目。');
   if (!sharing) {
-    const { prepareShareLink } = await import('./share-link.js?v=1');
+    const { prepareShareLink } = await import('./share-link.js?v=2');
     sharing = await prepareShareLink({ board, limit: selectedLimit, name, items: records });
   }
-  if (!sharing.qr) throw new Error('这份收藏的文字超过二维码容量。可以复制展示链接，或缩短条目名称后再生成长图。');
   const code = qrLayout(sharing.qr);
   const wavePromise = loadImage(new URL('./media/night-tide.png', import.meta.url).href, 1600, signal);
   await Promise.race([
@@ -348,7 +348,7 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const gridTop = 180 + Math.max(0, nameLines.length - 1) * 29;
   const layout = positionCards(records, gridTop);
   const footerY = layout.bottom + 45;
-  canvas.height = footerY + code.height;
+  canvas.height = footerY + footerHeight;
 
   context.fillStyle = paper;
   context.fillRect(0, 0, width, canvas.height);

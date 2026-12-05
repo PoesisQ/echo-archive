@@ -89,7 +89,7 @@
   background: linear-gradient(156deg, #6a8a85, #acbeb8 62%, #d0dbd7);
 }
 
-.share-cover img {
+.share-cover img, .share-page .poster-art img {
   object-position: center 42%;
 }
 
