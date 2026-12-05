@@ -1,5 +1,6 @@
 import { musicKey } from './music-match.js';
 import { resizedPortraitUrl } from './artist-portrait-sources.js?v=1';
+import { wikidataMusicLinks } from './music-sources.js';
 
 const documentedArtists = [
   {
@@ -134,6 +135,7 @@ function fromWikidata(entity, query) {
     .find((label) => label && musicKey(label) !== musicKey(title) && /\p{Script=Latin}/u.test(label) !== /\p{Script=Latin}/u.test(title));
   return {
     id: entity.id, title, subtitle, aliases, appleIds, brainzIds, file: values(entity, 'P18')[0],
+    destinations: wikidataMusicLinks(entity, 'artists'),
     links: [
       ...values(entity, 'P3283').filter((handle) => /^[a-z0-9-]+$/i.test(handle))
         .map((handle) => ({ type: 'bandcamp', url: `https://${handle}.bandcamp.com/` })),

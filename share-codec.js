@@ -1,4 +1,4 @@
-const sharePage = 'https://poesisq.github.io/echo-archive/share/';
+export const sharePage = 'https://poesisq.github.io/echo-archive/share/';
 const deployment = new URL('../', sharePage);
 const bundledImage = /^\/media\/[\w.-]+\.(?:jpe?g|png|webp|gif|avif)$/i;
 const fields = ['title', 'subtitle', 'creator', 'genre', 'date', 'image', 'source', 'url'];
@@ -88,6 +88,10 @@ function itemForShare(item) {
     image: shareImage(item.remoteImage) || shareImage(item.image),
     source: text(item.source),
     url: publicUrl(item.url),
+    relatedSources: Array.isArray(item.relatedSources) ? item.relatedSources.slice(0, 8).flatMap((entry) => {
+      const url = publicUrl(entry?.url);
+      return url ? [{ source: text(entry?.source, 100), url }] : [];
+    }) : [],
   };
 }
 
@@ -100,6 +104,10 @@ export function snapshotForShare({ board, limit, name, items } = {}) {
 function pack(snapshot) {
   const entries = snapshot.items.map((item) => {
     const row = fields.map((field) => item[field]);
+    if (item.relatedSources.length) {
+      row.push(item.relatedSources.map(({ source, url }) => [source, url]));
+      return row;
+    }
     while (row.length > 1 && row.at(-1) === '') row.pop();
     return row;
   });
@@ -113,9 +121,16 @@ function unpack(payload) {
     || !Array.isArray(rows) || rows.length > limit) throw invalidShare();
 
   const items = rows.map((row) => {
-    if (!Array.isArray(row) || !row.length || row.length > fields.length || row.some((value, index) =>
+    if (!Array.isArray(row) || !row.length || row.length > fields.length + 1 || row.slice(0, fields.length).some((value, index) =>
       typeof value !== 'string' || value.length > (index === 5 || index === 7 ? maxUrl : maxText))) throw invalidShare();
-    return Object.fromEntries(fields.map((field, index) => [field, row[index] || '']));
+    const related = row[fields.length] ?? [];
+    if (!Array.isArray(related) || related.length > 8 || related.some((entry) =>
+      !Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string' || entry[0].length > 100
+      || typeof entry[1] !== 'string' || entry[1].length > maxUrl)) throw invalidShare();
+    return {
+      ...Object.fromEntries(fields.map((field, index) => [field, row[index] || ''])),
+      relatedSources: related.map(([source, url]) => ({ source, url })),
+    };
   });
   return snapshotForShare({ board: kind === 'a' ? 'albums' : 'artists', limit, name, items });
 }
@@ -162,6 +177,43 @@ function fromBase64Url(value) {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
+const qrAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+function base32(bytes) {
+  let value = 0;
+  let bits = 0;
+  let result = '';
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      result += qrAlphabet[(value >>> bits) & 31];
+    }
+  }
+  if (bits) result += qrAlphabet[(value << (5 - bits)) & 31];
+  return result;
+}
+
+function fromBase32(source) {
+  const bytes = new Uint8Array(Math.floor(source.length * 5 / 8));
+  if (bytes.length > maxWire || Math.ceil(bytes.length * 8 / 5) !== source.length) throw invalidShare();
+  let value = 0;
+  let bits = 0;
+  let index = 0;
+  for (const char of source) {
+    const digit = qrAlphabet.indexOf(char);
+    if (digit < 0) throw invalidShare();
+    value = (value << 5) | digit;
+    bits += 5;
+    if (bits < 8) continue;
+    bits -= 8;
+    bytes[index++] = (value >>> bits) & 255;
+  }
+  if (value & ((1 << bits) - 1)) throw invalidShare();
+  return bytes;
+}
+
 function compressedInput(bytes) {
   let offset = 0;
   return new ReadableStream({
@@ -177,8 +229,8 @@ function compressedInput(bytes) {
   });
 }
 
-export async function makeShareUrl(collection) {
-  const bytes = encoder.encode(JSON.stringify(pack(snapshotForShare(collection))));
+async function shareWire(snapshot) {
+  const bytes = encoder.encode(JSON.stringify(pack(snapshot)));
   if (bytes.length > maxBody) throw tooLarge();
   let mode = 'p';
   let wire = bytes;
@@ -195,22 +247,33 @@ export async function makeShareUrl(collection) {
     }
   }
   if (wire.length > maxWire) throw tooLarge();
+  return { mode, wire };
+}
+
+export async function makeShareUrl(collection) {
+  const { mode, wire } = await shareWire(snapshotForShare(collection));
   return `${sharePage}#1${mode}.${base64Url(wire)}`;
+}
+
+export async function makeQrFragment(snapshot) {
+  const { mode, wire } = await shareWire(snapshot);
+  return `2${mode.toUpperCase()}${base32(wire)}`;
 }
 
 export async function readShareFragment(hash) {
   const fragment = typeof hash === 'string' ? hash.replace(/^#/, '') : '';
   if (!fragment) throw new ShareError('链接缺少分享内容。');
   if (fragment.length > maxFragment) throw tooLarge();
-  const match = /^1([pz])\.([\w-]+)$/.exec(fragment);
+  const match = /^1([pz])\.([\w-]+)$/.exec(fragment) || /^2([PZ])([0-9A-Z]+)$/.exec(fragment);
   if (!match) throw invalidShare();
-  if (match[1] === 'z' && typeof DecompressionStream !== 'function') {
+  const compressed = match[1].toLowerCase() === 'z';
+  if (compressed && typeof DecompressionStream !== 'function') {
     throw new ShareError('当前浏览器无法解压这条分享链接。请用较新的浏览器打开。');
   }
   try {
-    const wire = fromBase64Url(match[2]);
+    const wire = fragment.startsWith('2') ? fromBase32(match[2]) : fromBase64Url(match[2]);
     let bytes = wire;
-    if (match[1] === 'z') {
+    if (compressed) {
       const stream = compressedInput(wire).pipeThrough(new DecompressionStream('deflate'));
       bytes = await boundedBytes(stream, maxBody);
     }

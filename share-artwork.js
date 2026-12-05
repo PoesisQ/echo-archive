@@ -56,25 +56,43 @@ function appleRelease(item) {
   return null;
 }
 
-export async function linkedAlbumCover(item, { signal } = {}) {
-  const release = appleRelease(item);
-  if (!release || signal?.aborted) return '';
-  try {
-    const timer = AbortSignal.timeout(2_200);
-    const url = new URL('https://itunes.apple.com/lookup');
-    url.search = new URLSearchParams(release);
-    const response = await fetch(url, {
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      signal: signal ? AbortSignal.any([timer, signal]) : timer,
-    });
-    if (!response.ok) return '';
-    const { results } = await response.json();
-    const album = results?.find((entry) => entry.wrapperType === 'collection' && String(entry.collectionId) === String(release.id));
-    return appleImageAt600(webUrl(album?.artworkUrl100 || album?.artworkUrl60));
-  } catch {
-    return '';
+async function appleAlbums(ids, country, signal) {
+  const timer = AbortSignal.timeout(3_500);
+  const url = new URL('https://itunes.apple.com/lookup');
+  url.search = new URLSearchParams({ id: ids.join(','), country });
+  const response = await fetch(url, {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: signal ? AbortSignal.any([timer, signal]) : timer,
+  });
+  if (!response.ok) return [];
+  const { results } = await response.json();
+  return (results || []).filter((entry) => entry.wrapperType === 'collection');
+}
+
+export async function linkedAlbumCovers(items, { signal } = {}) {
+  const countries = new Map();
+  for (const item of items) {
+    const release = appleRelease(item);
+    if (!release) continue;
+    if (!countries.has(release.country)) countries.set(release.country, []);
+    countries.get(release.country).push({ item, id: release.id });
   }
+  const covers = new Map();
+  await Promise.allSettled([...countries].map(async ([country, releases]) => {
+    const albums = await appleAlbums([...new Set(releases.map((release) => release.id))], country, signal);
+    for (const { item, id } of releases) {
+      const album = albums.find((entry) => String(entry.collectionId) === id);
+      const image = appleImageAt600(webUrl(album?.artworkUrl100 || album?.artworkUrl60));
+      if (image) covers.set(item, image);
+    }
+  }));
+  return covers;
+}
+
+export async function linkedAlbumCover(item, options) {
+  const covers = await linkedAlbumCovers([item], options);
+  return covers.get(item) || '';
 }
 
 function archiveSource(item) {
@@ -95,7 +113,7 @@ function alternateImage(value) {
 
 async function lookupCatalogArtwork(options) {
   try {
-    const { findCatalogArtwork } = await import('./music-browser.js?v=8');
+    const { findCatalogArtwork } = await import('./music-browser.js?v=9');
     return await findCatalogArtwork?.(options) ?? [];
   } catch {
     return [];

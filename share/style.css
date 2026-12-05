@@ -63,7 +63,27 @@
   min-width: 0;
 }
 
+.share-card-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.share-card-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+
+.share-card-trigger:hover .share-card-name {
+  color: var(--accent);
+}
+
 .share-cover {
+  display: block;
   aspect-ratio: 1;
   overflow: hidden;
   background: linear-gradient(156deg, #6a8a85, #acbeb8 62%, #d0dbd7);
@@ -88,6 +108,7 @@
 .share-card-subtitle,
 .share-card-meta,
 .share-card-source {
+  display: inline-block;
   color: var(--soft);
   font-size: .875rem;
 }
@@ -104,6 +125,36 @@
 .share-status {
   margin-block: 24px 38px;
   color: var(--soft);
+}
+
+.share-page #poster-detail .poster-detail-actions {
+  display: grid;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 6px;
+}
+
+.share-platforms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.share-platforms:empty {
+  display: none;
+}
+
+.share-page .share-platforms a {
+  display: grid;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.share-platform-status {
+  padding: 2px 0;
+  text-align: left;
 }
 
 @media (max-width: 980px) {

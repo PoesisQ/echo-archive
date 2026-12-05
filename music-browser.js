@@ -1,7 +1,7 @@
 import { localServer } from './runtime.js';
 import { foldHan } from './han-search.js';
 import { searchKugou } from './music-kugou.js';
-import { artistProfiles, knownArtistProfile, profileMatch, profilePortrait } from './artist-catalog.js?v=2';
+import { artistProfiles, knownArtistProfile, profileMatch, profilePortrait } from './artist-catalog.js?v=3';
 import { artistPagePortrait, bandcampProfileUrl, canDrawPortrait } from './artist-portrait-sources.js?v=1';
 import {
   creditNames, exactMusicMatch, itemNames, matchesMusicTrack, musicKey as normalized, musicSearchSyntax,
@@ -55,7 +55,7 @@ async function json(url, timeout = 7_000, signal, headers) {
   return response.json();
 }
 
-async function musicBrainz(url, signal) {
+export async function musicBrainz(url, signal) {
   signal?.throwIfAborted();
   const now = Date.now();
   const delay = Math.max(0, nextMusicBrainzRequest - now);

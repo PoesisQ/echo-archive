@@ -1,5 +1,5 @@
 import { paletteFromPixels } from './b/palette.js';
-import { coverSources, findAlternateCovers } from './share-artwork.js?v=8';
+import { coverSources, findAlternateCovers } from './share-artwork.js?v=9';
 
 // Follow the B layout: Instrument headings, cover-derived cards, ocean texture.
 const paper = '#f3f4f4';
@@ -18,19 +18,6 @@ const coverTimeout = 4200;
 const coverConcurrency = 8;
 const paletteSample = 48;
 const qrQuietZone = 4;
-const qrModuleSize = 5;
-// Bit-packed QR codes for each public music board and collection size.
-const qrMatrices = {
-  'albums-10': [33, '/hD/P8E0lxBuvsOrt1oIZdup+dLsFTNFB/qqqv4BNV8AvgR6vnZqXZtvseGawTCE/dO4vy3BSSr5nQ2XM5SIvkzME0NRWNLffrvwv2AGxItxx+01lgnGJD7JBqwgiG0wnRkOsuRa+IB3XEV/mmrq0FjQ8eushw/d1lr6TuvtLNkEYjzc/udz9QA='],
-  'albums-15': [33, '/tD/P8FJIdBula4Lt1sIZdulzwrsEt7xB/qqqv4Bk4QAt2nMJbJKXZtzlzr3a5EyJrvyvy3ETnGUKqgh6PjJrkzMhpg87npJpdZyvmAGyhyccTXrDWR2Kf7JBHktPrbjdnS4k+Ra+IB66sY/oIdqEFiQ8eunEd+11LdMluuPLNkExeex/orFLgA='],
-  'albums-20': [33, '/lD/P8E0lxBuvsOrt1oIZduo+dLsFbNFB/qqqv4BJV8AvgR6vjJKXZttqeGawDiE/d+0Py3AZSr5nQu3M5SqrkzME0NRWNb/frvQr2AGxY8xx+C/lgnHCX7JBuxgiG1SnRkOs/Ra+IB1XEV/i/rq0FxU8euo5w/d1or6TuuNLNkEYjzc/vdz9QA='],
-  'albums-30': [33, '/pD/P8FZIdBula4Lt1MIZdunzwrsEl7xB/qqqv4Bg4QAt3nMJfJqXZtDjzr3ax0yJr9+Py3GZrGUKqwB6PjqvkzMp4g87nprpdZjruAGwpiccT0pjWR0Ja7JBP1NPrbARnS4kuRa+IB66sY/qZdqEFzQ8eunsd+11OdMluuNLNkE1Oex/orFLgA='],
-  'artists-10': [33, '/nz7P8EnhhBup0Ort1tYddur0/LsF/9FB/qqqv4BRkwAvmV6vir0f5tR1mgayw1A/dQxlSXApP75nFkhE5STWV/MtxZQWMIDXrv/4+GGxI71h+GvViHFK3rZBn7EqG0wsjkNs9Fa+IBufkV/neJq0FrQ8eupj4/d19KqTuv3LNkEAjzc/plz9QA='],
-  'artists-15': [33, '/jz7P8EHhhBur0Ort15Ydduq0/LsF/9FB/qqqv4BZkwAvmV6vi7Uf5tD3mgawwVA/dk5FSXDhX75nNthE5SzWV/MlgZQWMIhXrv/8+GG3IY1h+BvNiHGCnrZBvrmqG0SkzkNktFa+IBsfkV/leJq0FbQ8eutr4/d14KqTuu3LNkEAjzc/olz9QA='],
-  'artists-20': [33, '/jz7P8EHhhBur0Ort1NYdduoU/LsF39FB/qqqv4BVkwAvnV6vmr0f5twzmga2gVA/dG1lSXDAT75nJtBE5SReV/MlhZQWMYBXrvP+mGGzAp1h+RpdiHEhurZBriEqG0SkjkNstFa+IBufkV/hOJq0FZQ8eurr4/d1hKqTuvVLNkEIDzc/plz9QA='],
-  'artists-30': [33, '/vz7P8FqMNBujC4Lt1pYddul5SrsEFLxB/qqqv4BwJcAtwjMJarUf5tf8LN3aKz2JrCxFSXGA+WUK7r3yPjySV/MIt097i63hdZv6uGGypnYMTw9bUx0D7rZBC+pHrbjeVS7ssFa+IBByMY/rg/qEF7Q8euieV+11O8cluv3LNkEluex/vTFLgA='],
-};
-
 const words = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
 const characters = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const closingMark = /^[、。，．！？；：）］｝〉》」』】〕〗〙〛”’…％]/u;
@@ -261,18 +248,21 @@ function drawCard(context, card, artwork, wave, isAlbum) {
   writeLines(context, lines, x + inset, bottom - lines.length * lineHeight - (caption.length ? captionHeight + 4 : 0), lineHeight);
 }
 
-function drawQr(context, x, y, board, limit) {
-  const [modules, base64] = qrMatrices[`${board}-${limit}`];
-  const data = atob(base64);
-  const edge = (modules + 2 * qrQuietZone) * qrModuleSize;
+function qrLayout(qr) {
+  const modules = qr.size + 2 * qrQuietZone;
+  const scale = Math.max(4, Math.min(6, Math.floor(460 / modules)));
+  const edge = modules * scale;
+  return { qr, scale, edge, height: Math.max(footerHeight, edge + 46) };
+}
+
+function drawQr(context, x, y, { qr, scale, edge }) {
   context.fillStyle = '#fff';
   context.fillRect(x, y, edge, edge);
   context.fillStyle = '#101716';
-  for (let row = 0; row < modules; row++) {
-    for (let col = 0; col < modules; col++) {
-      const bit = row * modules + col;
-      if (data.charCodeAt(bit >> 3) & (128 >> (bit & 7))) {
-        context.fillRect(x + (col + qrQuietZone) * qrModuleSize, y + (row + qrQuietZone) * qrModuleSize, qrModuleSize, qrModuleSize);
+  for (let row = 0; row < qr.size; row++) {
+    for (let col = 0; col < qr.size; col++) {
+      if (qr.getModule(col, row)) {
+        context.fillRect(x + (col + qrQuietZone) * scale, y + (row + qrQuietZone) * scale, scale, scale);
       }
     }
   }
@@ -299,9 +289,9 @@ function drawHeader(context, isAlbum, limit, count, nameLines) {
   context.textAlign = 'left';
 }
 
-function drawFooter(context, top, board, limit) {
-  const pill = '做一份自己的收藏';
-  const pillY = top + 83;
+function drawFooter(context, top, code) {
+  const pill = '扫码看这份收藏';
+  const pillY = top + Math.floor(code.height / 2) - 42;
   context.textBaseline = 'middle';
   context.font = `400 26px ${sans}`;
   roundedPath(context, margin, pillY, context.measureText(pill).width + 36, 47, 23);
@@ -312,26 +302,33 @@ function drawFooter(context, top, board, limit) {
   context.textBaseline = 'top';
   context.font = `400 21px ${sans}`;
   context.fillStyle = soft;
-  context.fillText('微信长按识别二维码', margin + 18, pillY + 58);
+  context.fillText('也能做一份自己的收藏', margin + 18, pillY + 58);
 
-  const qrEdge = (qrMatrices[`${board}-${limit}`][0] + 2 * qrQuietZone) * qrModuleSize;
+  const qrEdge = code.edge;
   const rightX = width - margin - qrEdge;
-  const qrY = top + Math.floor((footerHeight - qrEdge) / 2);
+  const qrY = top + Math.floor((code.height - qrEdge) / 2);
   roundedPath(context, rightX - 5, qrY - 5, qrEdge + 10, qrEdge + 10, 8);
   context.fillStyle = '#fff';
   context.fill();
   context.strokeStyle = '#d8e2df';
   context.lineWidth = 1;
   context.stroke();
-  drawQr(context, rightX, qrY, board, limit);
+  drawQr(context, rightX, qrY, code);
+  return { left: rightX, top: qrY, edge: qrEdge };
 }
 
-export async function createSharePoster({ board, limit, name, items }, displayed = new Map(), signal) {
+export async function createSharePoster({ board, limit, name, items }, displayed = new Map(), signal, sharing) {
   const isAlbum = board === 'albums';
   if (!isAlbum && board !== 'artists') throw new Error('此收藏暂不支持生成海报。');
   const selectedLimit = ['15', '20', '30'].includes(String(limit)) ? Number(limit) : 10;
   const records = (items ?? []).filter((item) => text(item?.title)).slice(0, selectedLimit);
   if (!records.length) throw new Error('收藏中至少需要一个条目。');
+  if (!sharing) {
+    const { prepareShareLink } = await import('./share-link.js?v=1');
+    sharing = await prepareShareLink({ board, limit: selectedLimit, name, items: records });
+  }
+  if (!sharing.qr) throw new Error('这份收藏的文字超过二维码容量。可以复制展示链接，或缩短条目名称后再生成长图。');
+  const code = qrLayout(sharing.qr);
   const wavePromise = loadImage(new URL('./media/night-tide.png', import.meta.url).href, 1600, signal);
   await Promise.race([
     Promise.allSettled([
@@ -351,7 +348,7 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const gridTop = 180 + Math.max(0, nameLines.length - 1) * 29;
   const layout = positionCards(records, gridTop);
   const footerY = layout.bottom + 45;
-  canvas.height = footerY + footerHeight;
+  canvas.height = footerY + code.height;
 
   context.fillStyle = paper;
   context.fillRect(0, 0, width, canvas.height);
@@ -381,9 +378,10 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   }));
 
   signal?.throwIfAborted();
-  drawFooter(context, footerY, board, selectedLimit);
+  const { left, top, edge } = drawFooter(context, footerY, code);
+  const qrArea = { left: left / width, top: top / canvas.height, width: edge / width, height: edge / canvas.height };
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve({ blob, missingCovers }) : reject(new Error('无法导出海报图片。')), 'image/jpeg', .92);
+    canvas.toBlob((blob) => blob ? resolve({ blob, missingCovers, shareUrl: sharing.url, qrArea }) : reject(new Error('无法导出海报图片。')), 'image/jpeg', .94);
   });
 }

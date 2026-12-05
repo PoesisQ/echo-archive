@@ -145,6 +145,8 @@ body:is(.album-page,.artist-page,.poster-page) .text-link{text-decoration:none}
 .search-form .field:first-child{flex:1}
 .search-form .field:nth-child(2){flex:0 1 137px}
 .search-status{color:var(--soft);font-size:.85rem;margin-top:14px;min-height:1.4em}
+.music-platform-fields summary{cursor:pointer}
+.music-platform-fields textarea{margin-block-start:8px}
 .search-results{margin-top:8px;display:grid;gap:6px}
 .search-result{display:grid;grid-template-columns:45px 1fr auto;align-items:center;gap:10px;text-align:left;width:100%;padding:7px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
 .search-result:hover{border-color:var(--soft);background:var(--light)}
@@ -160,7 +162,9 @@ body:is(.album-page,.artist-page,.poster-page) .text-link{text-decoration:none}
 .share-panel .share-status.form-error{color:var(--negative);margin:0}
 .share-link,.share-preview{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .share-link input{font-size:.8rem}
-.share-preview img{width:min(100%,390px);height:auto;margin-inline:auto;border:1px solid var(--line)}
+.share-poster-preview{position:relative;width:min(100%,390px);margin-inline:auto;border:1px solid var(--line)}
+.share-poster-preview img{height:auto}
+.share-poster-qr{position:absolute}
 .toast{position:fixed;bottom:20px;right:20px;max-width:calc(100% - 40px);z-index:5;background:var(--ink);color:var(--paper);padding:10px 15px;border-radius:var(--radius);box-shadow:0 4px 6px #020c1355;font-size:.88rem}
 @media (max-width:950px){.wrap{width:calc(100% - 64px)}.album-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.album-feature{gap:5%;padding-inline:28px}.section-tools{gap:8px}}
 @media (max-width:680px){.wrap{width:calc(100% - 32px)}.header-inner{min-height:auto;grid-template-columns:1fr auto;gap:0;padding-top:12px}.wordmark{font-size:.91rem}.mark{width:28px}.local-button{grid-column:2;grid-row:1}.site-nav{grid-column:1/-1;grid-row:2;justify-content:space-between;gap:8px;margin-top:8px}.site-nav a{min-height:42px}.page-intro{padding:29px 0 19px;gap:9px;align-items:start;flex-direction:column}.intro-copy{font-size:.85rem}.page-intro .button{margin-top:4px}.feature-copy h2{font-size:2.1rem}.album-feature{grid-template-columns:1fr;min-height:auto;gap:20px;padding:25px 20px;justify-items:start}.album-feature::before{background:linear-gradient(160deg,#091d2a22,#102b3cf0 76%)}.feature-art{width:min(65%,245px)}.feature-label{margin-bottom:10px}.feature-meta{margin-top:10px}.feature-copy .button{margin-top:11px}.directory{margin-top:27px}.album-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 12px}.record-count{font-size:.73rem}.section-head{padding-bottom:10px;gap:6px}.dialog-inner{padding:16px}.search-form{flex-wrap:wrap}.search-form .field:first-child{flex-basis:100%}.search-form .field:nth-child(2){flex:1}.dialog-detail{gap:11px}.manage-row{grid-template-columns:20px 34px minmax(40px,1fr) auto;gap:6px}.manage-row .artwork{width:34px}.manage-actions .button{min-width:31px;padding:4px}.manage-name{font-size:.86rem}}
