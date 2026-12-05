@@ -165,25 +165,6 @@ dialog#poster-detail {
   outline-offset: 1px;
 }
 
-.poster-close {
-  position: absolute;
-  z-index: 4;
-  top: -43px;
-  right: 0;
-  width: 34px;
-  height: 34px;
-  color: #fff;
-  background: #122023c4;
-  border: 1px solid #e2ebdf75;
-  border-radius: 2px;
-  font-size: 1.35rem;
-  line-height: 1;
-}
-
-.poster-close:hover {
-  background: #334849;
-}
-
 @keyframes poster-backdrop {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -192,11 +173,6 @@ dialog#poster-detail {
 @keyframes poster-backdrop-out {
   from { opacity: var(--poster-backdrop-opacity, 1); backdrop-filter: var(--poster-backdrop-filter, blur(11px)); }
   to { opacity: 0; backdrop-filter: blur(0); }
-}
-
-@media (max-height: 455px) {
-  .poster-close { top: 6px; right: 6px; }
-  .poster-info .poster-copy { padding-top: 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -83,7 +83,6 @@ export function bindPosterDetail(detail, { fallbackFocus, anotherDialogOpen = ()
       info.animate(panel, timing),
       front.animate([{ filter: 'drop-shadow(0 0 0 transparent)', easing: coverEasing },
         { filter: shadow, offset: .58 }, { filter: shadow }], timing),
-      pair.querySelector('.poster-close').animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1, offset: .75 }, { opacity: 1 }], timing),
     ];
     actions.inert = true;
     detailMotion = { animations, pair, face, front, info, actions, coverOnly };
@@ -151,10 +150,10 @@ export function bindPosterDetail(detail, { fallbackFocus, anotherDialogOpen = ()
     const start = anchor.getBoundingClientRect();
     const origin = isAlbum ? item.creator : item.subtitle || item.creator;
     const date = item.date ? `<time class="poster-date" datetime="${esc(item.date)}">${esc(item.date)}</time>` : '';
-    detail.innerHTML = `<div class="poster-pair"><button class="poster-close" type="button" aria-label="关闭详情">×</button>
+    detail.innerHTML = `<div class="poster-pair">
       <div class="poster-front"><div class="poster-card poster-face">${renderArt(item, 'poster-art', true)}${date}</div></div>
       <div class="poster-info-slot"><article class="poster-card poster-info"><div class="poster-copy"><div class="poster-identity">
-      ${origin ? `<p class="poster-origin">${esc(origin)}</p>` : ''}<h2 id="poster-title">${esc(item.title)}</h2>
+      ${origin ? `<p class="poster-origin">${esc(origin)}</p>` : ''}<h2 id="poster-title" tabindex="-1" autofocus>${esc(item.title)}</h2>
       <div class="poster-facts">${item.genre ? `<p class="poster-genre">${esc(item.genre)}</p>` : ''}
       ${!isAlbum && item.creator !== origin && item.creator ? `<p class="poster-fact">${esc(item.creator)}</p>` : ''}
       ${item.note ? `<p class="poster-note">${esc(item.note)}</p>` : ''}
@@ -169,7 +168,7 @@ export function bindPosterDetail(detail, { fallbackFocus, anotherDialogOpen = ()
     applyPalette(front, (palette) => applyTone(pair, palette));
     detail.showModal();
     anchor.setAttribute('data-poster-lifted', '');
-    detail.querySelector('.poster-close').focus({ preventScroll: true });
+    detail.querySelector('#poster-title').focus({ preventScroll: true });
     if (!reducedMotion.matches) animateDetail(pair, front, start, cover !== card);
     return pair.querySelector('.poster-detail-actions');
   }
