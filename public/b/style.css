@@ -19,9 +19,7 @@
 }
 .poster-topbar :is(a:hover,.local-button:hover,[aria-current=page]){color:var(--ink)}
 .poster-topbar [aria-current=page]{color:#232827}
-.poster-intro{display:flex;align-items:end;justify-content:space-between;gap:16px;min-height:clamp(115px,17.5vh,168px);padding:14px 0 clamp(21px,3.2vh,32px)}
-.poster-intro h1{margin:0;font-size:clamp(3.75rem,7.8vw,7rem);letter-spacing:-.043em;line-height:.92}
-.poster-intro h1 em{color:#566461}
+.poster-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:clamp(108px,14vh,142px);padding:clamp(20px,3vh,32px) 0}
 .poster-add{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:1px}
 .poster-add .ghost{border-color:transparent;color:var(--soft)}
 .poster-add .ghost:hover{border-color:var(--line);color:var(--ink)}
@@ -78,7 +76,6 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
   .poster-nav,.poster-header-tools{gap:clamp(8px,2.5vw,16px)}
   .poster-header-tools{margin-inline-start:auto}
   .poster-intro{align-items:start;min-height:0;padding:24px 0 14px;flex-direction:column;gap:12px}
-  .poster-intro h1{font-size:clamp(3.3rem,12.7vw,5.1rem)}
   .poster-add{flex-flow:row-reverse wrap;justify-content:flex-end}
   .poster-add .button{min-height:38px;padding-inline:13px}
   .poster-stage::before{inset:-19px 0 -25px}

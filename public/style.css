@@ -53,10 +53,11 @@ body:is(.album-page,.artist-page) .collection-header .local-button{border:0;min-
 .page-intro .eyebrow span{width:16px;height:1px;background:currentColor}
 h1{font:400 clamp(3.8rem,6.9vw,6.55rem)/.93 var(--serif);letter-spacing:-.035em;margin:13px 0 15px}
 h1 em{color:var(--accent);font-weight:400}
+.music-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px clamp(12px,2vw,24px);margin:0;font:400 clamp(2.5rem,5vw,4.25rem)/1.05 var(--music-ui);letter-spacing:-.048em}
+.music-heading-limit{font:500 .875rem/1.4 var(--music-ui);letter-spacing:.14em;color:var(--soft);text-transform:uppercase;white-space:nowrap;font-variant-numeric:tabular-nums}
 .intro-copy{font-size:.94rem;color:var(--soft);letter-spacing:.025em}
 .page-intro>.button{margin-bottom:2px}
 .collection-intro{align-items:center;padding:44px 0 28px}
-.collection-intro h1{margin:0}
 .collection-intro .intro-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .collection-intro~.directory{padding-bottom:54px}
 .collection-intro~.directory .section-head{min-height:0;align-items:center}

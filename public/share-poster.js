@@ -1,12 +1,11 @@
 import { paletteFromPixels } from './b/palette.js';
 import { coverSources, findAlternateCovers } from './share-artwork.js?v=9';
 
-// Follow the B layout: Instrument headings, cover-derived cards, ocean texture.
+// Match the collection page's title, cover colors, and ocean texture.
 const paper = '#f3f4f4';
 const ink = '#232827';
 const soft = '#566461';
 const sans = 'DM, "Microsoft YaHei Light", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-const serif = 'Instrument, Georgia, serif';
 const fallbackTone = { color: '#abc3bf', ink: '#263c39' };
 const width = 1200;
 const margin = 52;
@@ -19,6 +18,7 @@ const coverConcurrency = 8;
 const paletteSample = 48;
 const qrQuietZone = 4;
 const qrMaxEdge = 220;
+const nameLineHeight = 29;
 const words = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
 const characters = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const closingMark = /^[、。，．！？；：）］｝〉》」』】〕〗〙〛”’…％]/u;
@@ -271,23 +271,30 @@ function drawQr(context, x, y, { qr, scale, edge }) {
 
 function drawHeader(context, isAlbum, limit, count, nameLines) {
   const boardTitle = isAlbum ? 'Album' : 'Artist';
+  const baseline = 86;
+  context.save();
   context.textBaseline = 'alphabetic';
   context.textAlign = 'left';
   context.fillStyle = ink;
-  context.font = `400 108px ${serif}`;
-  context.fillText(boardTitle, margin, 115);
-  const nextX = margin + context.measureText(boardTitle).width + 19;
+  context.font = `400 64px ${sans}`;
+  context.letterSpacing = '-3px';
+  context.fillText(boardTitle, margin, baseline);
+  const nextX = margin + context.measureText(boardTitle).width + 24;
   context.fillStyle = soft;
-  context.font = `italic 400 108px ${serif}`;
-  context.fillText(`Top ${limit}`, nextX, 115);
+  context.font = `500 20px ${sans}`;
+  context.letterSpacing = '2.8px';
+  context.fillText(`TOP ${limit}`, nextX, baseline);
 
+  context.letterSpacing = '0px';
+  context.textAlign = 'right';
+  context.font = `400 20px ${sans}`;
+  context.fillText(`${count} / ${limit}`, width - margin, baseline);
+
+  context.textAlign = 'left';
   context.textBaseline = 'top';
   context.font = `400 25px ${sans}`;
-  writeLines(context, nameLines, margin, 129, 29);
-  context.textAlign = 'right';
-  context.font = `400 23px ${sans}`;
-  context.fillText(`${count} / ${limit}`, width - margin, 132);
-  context.textAlign = 'left';
+  writeLines(context, nameLines, margin, 104, nameLineHeight);
+  context.restore();
 }
 
 function drawFooter(context, top, code) {
@@ -332,9 +339,8 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const wavePromise = loadImage(new URL('./media/night-tide.png', import.meta.url).href, 1600, signal);
   await Promise.race([
     Promise.allSettled([
-      document.fonts?.load('400 108px Instrument'),
-      document.fonts?.load('italic 400 108px Instrument'),
-      document.fonts?.load('400 26px DM'),
+      document.fonts?.load('400 64px DM'),
+      document.fonts?.load('500 20px DM'),
     ]),
     new Promise((resolve) => setTimeout(resolve, 1400)),
   ]);
@@ -345,7 +351,7 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   if (!context) throw new Error('当前浏览器无法绘制海报。');
   context.font = `400 25px ${sans}`;
   const nameLines = wrapText(context, name, bodyWidth - 140, 2);
-  const gridTop = 180 + Math.max(0, nameLines.length - 1) * 29;
+  const gridTop = 132 + nameLines.length * nameLineHeight;
   const layout = positionCards(records, gridTop);
   const footerY = layout.bottom + 45;
   canvas.height = footerY + footerHeight;

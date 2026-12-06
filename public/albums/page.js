@@ -1,6 +1,6 @@
 import { art, bindRanking, createApp, esc, meta, rank, year } from '../app.js?v=9';
 import { setMusicSize } from '../music-navigation.js';
-import { bindMusicShare } from '../share-actions.js?v=10';
+import { bindMusicShare } from '../share-actions.js?v=11';
 
 const featured = document.querySelector('#featured');
 const ranking = document.querySelector('#ranking');

@@ -214,8 +214,15 @@ async function showCollection() {
   if (controller.signal.aborted) return;
 
   const { board, limit, name, items } = collection;
-  title.textContent = name || boardLabels[board] + '收藏';
-  document.title = title.textContent === siteName ? siteName : title.textContent + ' · ' + siteName;
+  const boardName = boardLabels[board];
+  const size = `Top ${limit}`;
+  const heading = name || boardName + '收藏';
+  if (heading === `${boardName} ${size}`) {
+    title.replaceChildren(boardName + ' ', element('span', 'music-heading-limit', size));
+  } else {
+    title.textContent = heading;
+  }
+  document.title = heading === siteName ? siteName : heading + ' · ' + siteName;
   setCreateLink(board, limit);
   if (!items.length) {
     status.textContent = '这份收藏还没有条目。';
