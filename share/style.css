@@ -44,11 +44,12 @@
 }
 
 .share-heading {
-  margin: clamp(40px, 9vh, 88px) 0 0;
+  margin: clamp(32px, 6vh, 64px) 0 0;
   padding-bottom: clamp(18px, 4vw, 32px);
   border-bottom: 1px solid var(--line);
-  font-size: clamp(2.7rem, 8vw, 6.25rem);
-  line-height: .99;
+  font-size: clamp(2rem, 4.4vw, 3.75rem);
+  line-height: 1.14;
+  letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
 
