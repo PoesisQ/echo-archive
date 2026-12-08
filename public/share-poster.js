@@ -318,7 +318,7 @@ function drawFooter(context, top, code, colors) {
     context.fillStyle = color;
     context.fillRect(margin + index * swatchWidth, Math.round(middle) - 4, swatchWidth, 8);
   });
-  const invitation = '生成你自己的年度私选';
+  const invitation = '生成个人年度私选';
   context.font = `400 27px ${sans}`;
   const captionX = qrX - 16 - context.measureText(invitation).width;
   context.textAlign = 'left';
