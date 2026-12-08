@@ -1,6 +1,6 @@
 import { art, createApp, esc, sourceLink } from '../app.js?v=9';
 import { setMusicSize } from '../music-navigation.js';
-import { bindMusicShare } from '../share-actions.js?v=11';
+import { bindMusicShare } from '../share-actions.js?v=12';
 import { applyPalette } from './palette.js';
 import { applyTone, bindPosterDetail } from './poster-detail.js?v=3';
 
@@ -13,6 +13,7 @@ const progress = document.querySelector('.poster-progress');
 const nav = document.querySelector('#poster-nav-controls');
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const viewer = bindPosterDetail(document.querySelector('#poster-detail'), { fallbackFocus: rail, anotherDialogOpen: () => document.querySelector('#dialog').open });
 const nativeWidget = 'input, select, textarea, audio[controls], video[controls], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="combobox"]';
 

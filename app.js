@@ -7,7 +7,6 @@ export const dialog = document.querySelector('#dialog');
 export const categories = ['动画', '电影', '书籍', '游戏', '音乐', '剧集', '其他'];
 
 export { esc };
-export const rank = (position) => String(position + 1).padStart(2, '0');
 
 function safeLink(value) {
   try {
@@ -120,7 +119,6 @@ export function createApp(board, draw) {
   const isWorks = board === 'works';
   const selectionField = musicSelectionField(board);
   const limit = isWorks ? null : musicLimit();
-  const unranked = document.body.classList.contains('poster-page');
   const startOwnButton = document.querySelector('#start-own');
   const shareButton = document.querySelector('#share-music');
   const pickerButton = document.querySelector('#pick-music, #pick-albums');
@@ -383,7 +381,7 @@ export function createApp(board, draw) {
       </details>`}
       <label class="field full">我的笔记<textarea name="note" maxlength="1000">${esc(item.note)}</textarea></label>
       ${isWorks && !editing ? '<label class="field">初始推荐指数（可稍后打分）<input name="initialScore" type="number" min="0" max="10" step="0.1" placeholder="0–10"></label>' : ''}
-      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...replacements.map((current, index) => [current.id, unranked || replacements !== visible ? current.title : `第 ${index + 1} 名 ${current.title}`])])}</select></label>` : ''}
+      ${filled ? `<label class="field full">收藏已满，替换以下条目<select name="replace" required>${optionList([['', '请选择要替换的条目'], ...replacements.map((current) => [current.id, current.title])])}</select></label>` : ''}
       </div><p class="form-error" role="alert" hidden></p><div class="dialog-actions">${actionButton(editing ? '取消' : '返回搜索', editing ? 'detail' : 'add', item.id)}<button class="button primary" type="submit">${editing ? '保存修改' : '加入档案'}</button></div>
       </form>`);
     const form = dialog.querySelector('form');
@@ -499,95 +497,9 @@ export function createApp(board, draw) {
   }
 
   return {
-    start, save, update, limit, saveMusicSelection, hasMusicSelection,
+    start, save, update, limit,
     get data() { return boardData; },
     get visibleItems() { return itemsInView(); },
     on: (action, handler) => events.set(action, handler),
-  };
-}
-
-export function bindRanking(app, node) {
-  const manageButton = document.querySelector('#manage-button');
-  let managing = false;
-  let dragged = '';
-  let sortPending = false;
-
-  async function move(sourceId, targetId) {
-    if (sourceId === targetId || sortPending) return;
-    const visible = app.visibleItems;
-    const from = visible.findIndex((item) => item.id === sourceId);
-    const to = visible.findIndex((item) => item.id === targetId);
-    if (from < 0 || to < 0) return;
-    sortPending = true;
-    try {
-      if (app.hasMusicSelection()) {
-        const ids = visible.map(({ id }) => id);
-        ids.splice(to, 0, ...ids.splice(from, 1));
-        await app.saveMusicSelection(ids);
-      } else {
-        const items = [...app.data.items];
-        items.splice(to, 0, ...items.splice(from, 1));
-        await app.save(items);
-      }
-      toast('已保存排名');
-    } finally {
-      sortPending = false;
-    }
-  }
-
-  app.on('manage', () => {
-    managing = !managing;
-    app.update();
-    if (managing) document.querySelector('#directory').scrollIntoView({ block: 'start' });
-  });
-  for (const [action, offset] of [['raise', -1], ['lower', 1]]) {
-    app.on(action, async (id) => {
-      const visible = app.visibleItems;
-      const index = visible.findIndex((item) => item.id === id);
-      const target = visible[index + offset];
-      if (index < 0 || !target) return;
-      await move(id, target.id);
-      const buttons = [...node.querySelectorAll(`[data-action="${action}"]`)];
-      const next = buttons.find((button) => button.dataset.id === id && !button.disabled) ?? node.querySelector('[data-action="edit"]');
-      next?.focus({ preventScroll: true });
-    });
-  }
-
-  node.addEventListener('dragstart', (event) => {
-    const row = event.target.closest('.manage-row');
-    if (!row) return;
-    dragged = row.dataset.row;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', dragged);
-    row.classList.add('dragging');
-  });
-  node.addEventListener('dragover', (event) => {
-    const row = event.target.closest('.manage-row');
-    if (!row || !dragged) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    node.querySelector('.drag-target')?.classList.remove('drag-target');
-    row.classList.add('drag-target');
-  });
-  function resetDrag() {
-    node.querySelector('.drag-target')?.classList.remove('drag-target');
-    node.querySelector('.dragging')?.classList.remove('dragging');
-    dragged = '';
-  }
-  node.addEventListener('dragend', resetDrag);
-  node.addEventListener('drop', async (event) => {
-    const row = event.target.closest('.manage-row');
-    if (!row || !dragged) return;
-    event.preventDefault();
-    try { await move(dragged, row.dataset.row); } catch (error) { toast(error.message); } finally { resetDrag(); }
-  });
-
-  return (items) => {
-    manageButton.textContent = managing ? '完成排序' : '编辑排序';
-    manageButton.setAttribute('aria-pressed', String(managing));
-    manageButton.hidden = items.length === 0;
-    if (!managing || items.length === 0) return false;
-    node.innerHTML = `<p class="manage-hint">拖动条目，或用上移和下移按钮调整名次。</p><ol class="manage-list">${items.map((item, index) => `<li class="manage-row" data-row="${esc(item.id)}" draggable="true"><strong>${rank(index)}</strong>${art(item)}<div class="manage-name">${esc(item.title)}<small>${esc(item.creator || item.genre)}</small></div><div class="manage-actions"><button class="button small" data-action="raise" data-id="${esc(item.id)}" aria-label="上移 ${esc(item.title)}" ${index === 0 ? 'disabled' : ''}>↑</button><button class="button small" data-action="lower" data-id="${esc(item.id)}" aria-label="下移 ${esc(item.title)}" ${index === items.length - 1 ? 'disabled' : ''}>↓</button>${actionButton('编辑', 'edit', item.id)}</div></li>`).join('')}</ol>`;
-    return true;
   };
 }

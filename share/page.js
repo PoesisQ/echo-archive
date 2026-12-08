@@ -1,5 +1,5 @@
 import { readShareFragment } from '../share-codec.js?v=2';
-import { bindPosterDetail } from '../b/poster-detail.js?v=3';
+import { bindPosterDetail } from '../music/poster-detail.js?v=3';
 import { esc } from '../markup.js';
 import { savedMusicLinks } from '../music-sources.js';
 import { readPublishedFragment } from '../short-share.js?v=1';
@@ -177,7 +177,7 @@ function artworkQueue(board, signal) {
 }
 
 function setCreateLink(board, limit) {
-  create.href = '../b/' + board + '/?limit=' + limit;
+  create.href = '../' + board + '/?limit=' + limit;
   create.textContent = '做我的 Top ' + limit;
   create.setAttribute('aria-label', '创建我的 Top ' + limit + ' ' + boardLabels[board] + '收藏');
 }
