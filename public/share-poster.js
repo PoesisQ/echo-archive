@@ -12,7 +12,6 @@ const margin = 40;
 const bodyWidth = width - 2 * margin;
 const gutter = 20;
 const artInset = 4;
-const footerPadding = 32;
 const coverTimeout = 4200;
 const coverConcurrency = 8;
 const paletteSample = 48;
@@ -299,18 +298,45 @@ function drawHeader(context, isAlbum, limit, count, nameLines) {
   context.restore();
 }
 
-function drawFooter(context, top, code) {
-  const label = '扫码查看/生成自己的2026私藏';
-  context.font = `400 28px ${sans}`;
-  const labelWidth = context.measureText(label).width;
-  const gap = 28;
-  const left = Math.round((width - labelWidth - gap - code.edge) / 2);
-  const qrX = Math.round(left + labelWidth + gap);
-  context.textBaseline = 'middle';
-  context.fillStyle = soft;
-  context.fillText(label, left, top + code.edge / 2);
-  drawQr(context, qrX, top, code);
-  return { left: qrX, top, edge: code.edge };
+function drawFooter(context, top, code, wave) {
+  const height = code.edge + 2 * gutter;
+  const qrX = width - margin - gutter - code.edge;
+  const qrY = top + gutter;
+  context.save();
+  roundedPath(context, margin, top, bodyWidth, height, 4);
+  context.clip();
+  const water = context.createLinearGradient(margin, top, width - margin, top);
+  water.addColorStop(0, '#8ba7a1');
+  water.addColorStop(.55, '#496764');
+  water.addColorStop(1, '#334f50');
+  context.fillStyle = water;
+  context.fillRect(margin, top, bodyWidth, height);
+  if (wave) {
+    context.globalAlpha = .55;
+    paintImage(context, wave, margin, top, bodyWidth, height, .62);
+    context.globalAlpha = 1;
+  }
+
+  const title = '扫码看这份收藏';
+  const invitation = '也来选出你的 2026 私藏';
+  const titleFont = `500 42px ${sans}`;
+  const invitationFont = `400 30px ${sans}`;
+  context.font = titleFont;
+  const titleWidth = context.measureText(title).width;
+  context.font = invitationFont;
+  const textWidth = Math.max(titleWidth, context.measureText(invitation).width);
+  const left = qrX - 40 - textWidth;
+  const centerY = qrY + code.edge / 2;
+  context.textBaseline = 'alphabetic';
+  context.fillStyle = '#dce7e3';
+  context.fillText(invitation, left, centerY + 42);
+  context.font = titleFont;
+  context.fillStyle = '#fafbf6';
+  context.fillText(title, left, centerY - 4);
+  context.restore();
+
+  drawQr(context, qrX, qrY, code);
+  return { left: qrX, top: qrY, edge: code.edge };
 }
 
 export async function createSharePoster({ board, limit, name, items }, displayed = new Map(), signal, sharing) {
@@ -341,8 +367,8 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const nameLines = wrapText(context, name, bodyWidth - 140, 2);
   const gridTop = 112 + nameLines.length * nameLineHeight;
   const layout = positionCards(records, gridTop);
-  const footerY = layout.bottom + footerPadding;
-  canvas.height = footerY + code.edge + footerPadding;
+  const footerY = layout.bottom + gutter;
+  canvas.height = footerY + code.edge + 2 * gutter + margin;
 
   context.fillStyle = paper;
   context.fillRect(0, 0, width, canvas.height);
@@ -372,7 +398,7 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   }));
 
   signal?.throwIfAborted();
-  const { left, top, edge } = drawFooter(context, footerY, code);
+  const { left, top, edge } = drawFooter(context, footerY, code, wave);
   const qrArea = { left: left / width, top: top / canvas.height, width: edge / width, height: edge / canvas.height };
 
   return new Promise((resolve, reject) => {
