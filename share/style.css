@@ -26,8 +26,8 @@
 }
 
 .share-topbar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 16px;
   min-height: 66px;
@@ -39,15 +39,17 @@
 }
 
 .share-create {
-  justify-self: end;
   border-radius: 999px;
   font: 500 .88rem/1.4 var(--music-ui);
 }
 
-.share-heading {
+.share-title-group {
   margin: clamp(20px, 4vh, 40px) 0 0;
-  padding-bottom: clamp(18px, 4vw, 32px);
+  padding-bottom: clamp(12px, 2vw, 20px);
   border-bottom: 1px solid var(--line);
+}
+
+.share-heading {
   font-size: clamp(2rem, 4.4vw, 3.75rem);
   line-height: 1.14;
   letter-spacing: -.035em;
@@ -173,7 +175,6 @@
 
 @media (max-width: 480px) {
   .share-topbar {
-    grid-template-columns: auto 1fr auto;
     gap: 8px;
     min-height: 58px;
   }
