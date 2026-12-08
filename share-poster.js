@@ -282,7 +282,13 @@ function drawHeader(context, isAlbum, limit, count, nameLines) {
   context.fillStyle = soft;
   context.font = `500 20px ${sans}`;
   context.letterSpacing = '2.8px';
-  context.fillText(`TOP ${limit}`, nextX, baseline);
+  const limitLabel = `TOP ${limit}`;
+  context.fillText(limitLabel, nextX, baseline);
+  const limitEnd = nextX + context.measureText(limitLabel).width;
+  context.letterSpacing = '.6px';
+  context.font = `400 22px ${sans}`;
+  context.fillText('·', limitEnd + 14, baseline);
+  context.fillText('2026 年度私选', limitEnd + 33, baseline);
 
   context.letterSpacing = '0px';
   context.textAlign = 'right';
@@ -290,20 +296,9 @@ function drawHeader(context, isAlbum, limit, count, nameLines) {
   if (count !== limit) context.fillText(`${count} / ${limit}`, width - margin, baseline);
 
   context.textAlign = 'left';
-  const editionBaseline = 101;
-  context.font = 'italic 32px Instrument, Georgia, serif';
-  context.fillText('2026', margin, editionBaseline);
-  const editionX = margin + context.measureText('2026').width + 10;
-  context.font = '400 22px "Songti SC", "Noto Serif CJK SC", SimSun, serif';
-  context.letterSpacing = '2px';
-  context.fillText('年度私选', editionX, editionBaseline);
-  if (nameLines.length) {
-    const separatorX = editionX + context.measureText('年度私选').width + 14;
-    context.letterSpacing = '0px';
-    context.font = `400 25px ${sans}`;
-    context.fillText('·', separatorX, editionBaseline);
-    writeLines(context, nameLines, separatorX + 21, editionBaseline, nameLineHeight);
-  }
+  context.textBaseline = 'top';
+  context.font = `400 25px ${sans}`;
+  writeLines(context, nameLines, margin, 89, nameLineHeight);
   context.restore();
 }
 
@@ -323,11 +318,17 @@ function drawFooter(context, top, code, colors) {
     context.fillStyle = color;
     context.fillRect(margin + index * swatchWidth, Math.round(middle) - 4, swatchWidth, 8);
   });
-  context.textAlign = 'right';
+  const invitation = '生成你自己的年度私选';
+  context.font = `400 27px ${sans}`;
+  const captionX = qrX - 16 - context.measureText(invitation).width;
+  context.textAlign = 'left';
   context.textBaseline = 'middle';
+  context.font = `500 32px ${sans}`;
+  context.fillStyle = ink;
+  context.fillText('扫码查看详情', captionX, middle - 19);
+  context.font = `400 27px ${sans}`;
   context.fillStyle = soft;
-  context.font = `400 30px ${sans}`;
-  context.fillText('扫码看收藏，也做一份自己的', qrX - 12, middle);
+  context.fillText(invitation, captionX, middle + 21);
   context.restore();
 
   drawQr(context, qrX, top, code);
@@ -350,7 +351,6 @@ export async function createSharePoster({ board, limit, name, items }, displayed
     Promise.allSettled([
       document.fonts?.load('400 64px DM'),
       document.fonts?.load('500 20px DM'),
-      document.fonts?.load('italic 32px Instrument'),
     ]),
     new Promise((resolve) => setTimeout(resolve, 1400)),
   ]);
@@ -360,8 +360,8 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const context = canvas.getContext('2d');
   if (!context) throw new Error('当前浏览器无法绘制海报。');
   context.font = `400 25px ${sans}`;
-  const nameLines = wrapText(context, name, bodyWidth - 240, 2);
-  const gridTop = 132 + Math.max(0, nameLines.length - 1) * nameLineHeight;
+  const nameLines = wrapText(context, name, bodyWidth, 2);
+  const gridTop = 112 + nameLines.length * nameLineHeight;
   const layout = positionCards(records, gridTop);
   const footerY = layout.bottom + gutter / 2;
   canvas.height = footerY + code.edge + gutter;

@@ -8,9 +8,10 @@
 .poster-wrap{width:calc(100% - 2 * var(--stage-gutter));margin-inline:auto}
 .poster-header{border-bottom:1px solid var(--line)}
 .poster-topbar{display:flex;align-items:center;justify-content:space-between;width:auto;margin-inline:clamp(16px,3vw,32px);min-height:var(--topbar-height);gap:16px}
-.music-title-group{min-width:0;margin:0}
-.music-edition{display:flex;align-items:baseline;gap:.42rem;margin-top:3px;color:var(--soft);font:400 .75rem/1.3 var(--serif);letter-spacing:.1em}
-.music-edition-year{font:italic 1.25rem/1 Instrument,Georgia,serif;letter-spacing:0}
+.music-title-group{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px .7rem;min-width:0;margin:0}
+.music-edition{color:var(--soft);font:400 .8125rem/1.4 var(--music-ui);letter-spacing:.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.music-title-group:has(.music-heading-limit) .music-edition::before{content:"";display:inline-block;width:2px;height:2px;margin-right:.7rem;background:currentColor;border-radius:50%;vertical-align:middle}
+.poster-intro .music-title-group{flex:none;max-width:100%}
 .poster-nav,.poster-header-tools{display:flex;align-items:center;gap:clamp(14px,2.4vw,30px);white-space:nowrap}
 .poster-topbar :is(a,.local-button),.poster-add .button,.poster-empty{
   font:400 .875rem/1.4 var(--music-ui);letter-spacing:.035em;
