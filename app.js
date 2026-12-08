@@ -234,7 +234,7 @@ export function createApp(board, draw) {
 
   async function showMusicPicker() {
     if (!canPickMusic()) return;
-    const { openMusicPicker } = await import('./album-picker.js?v=9');
+    const { openMusicPicker } = await import('./album-picker.js?v=10');
     openMusicPicker({
       board,
       items: board === 'artists' ? boardData.items.map(withPortrait) : boardData.items,
@@ -270,7 +270,7 @@ export function createApp(board, draw) {
     const blob = new Blob([JSON.stringify(boardData, null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `echo-${board}.json`;
+    link.download = `${board}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }

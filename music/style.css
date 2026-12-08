@@ -9,8 +9,7 @@
 .poster-header{border-bottom:1px solid var(--line)}
 .poster-topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:auto;margin-inline:clamp(16px,3vw,32px);min-height:var(--topbar-height);gap:16px}
 .poster-header-tools{justify-self:end}
-.music-edition{display:flex;align-items:baseline;justify-content:center;gap:.7em;color:var(--soft);font:400 .75rem/1.4 var(--music-ui);letter-spacing:.045em;white-space:nowrap}
-.music-edition [lang=en]::before{content:"";display:inline-block;vertical-align:middle;width:2px;height:2px;margin-inline-end:.7em;border-radius:50%;background:currentColor}
+.music-edition{color:var(--soft);font:400 .75rem/1.4 var(--music-ui);letter-spacing:.045em;text-align:center;white-space:nowrap}
 .poster-nav,.poster-header-tools{display:flex;align-items:center;gap:clamp(14px,2.4vw,30px);white-space:nowrap}
 .poster-topbar :is(a,.local-button),.poster-add .button,.poster-empty{
   font:400 .875rem/1.4 var(--music-ui);letter-spacing:.035em;
@@ -75,8 +74,7 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
 @media(max-width:680px){
   .poster-page{--poster-width:clamp(149px,46vw,205px);--stage-gutter:10px;--stage-padding:12px;--topbar-height:54px}
   .poster-topbar{grid-template-columns:auto 1fr auto;margin-inline:clamp(10px,3vw,16px);gap:8px}
-  .music-edition{flex-direction:column;align-items:center;gap:0;font-size:.6875rem}
-  .music-edition [lang=en]::before{display:none}
+  .music-edition{font-size:.6875rem}
   .poster-nav,.poster-header-tools{gap:clamp(8px,2.5vw,16px)}
   .poster-header-tools{margin-inline-start:auto}
   .poster-intro{align-items:start;min-height:0;padding:16px 0 14px;flex-direction:column;gap:12px}
@@ -90,6 +88,6 @@ button.poster-card:focus-visible{outline:2px solid #f7f3e8;outline-offset:4px}
 @media(max-width:480px){
   .poster-header{position:relative}
   .poster-topbar{grid-template-columns:auto 1fr}
-  .poster-topbar .music-edition{position:absolute;top:calc(100% + 16px);right:var(--stage-gutter);height:2.625rem;align-items:flex-end}
+  .poster-topbar .music-edition{position:absolute;top:calc(100% + 16px);right:var(--stage-gutter);line-height:2.625rem}
   .poster-intro .music-heading{max-width:calc(100% - 6rem)}
 }

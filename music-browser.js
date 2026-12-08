@@ -323,7 +323,7 @@ async function kugouTracks(query) {
 
 async function lrclibTracks(query) {
   const rows = await json(endpoint('https://lrclib.net/api/v2/search', { q: query.plain }), 2_800, undefined, {
-    'Lrclib-Client': 'Echo Archive (https://poesisq.github.io/echo-archive/)',
+    'Lrclib-Client': 'https://poesisq.github.io/echo-archive/',
   });
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((row) => {
