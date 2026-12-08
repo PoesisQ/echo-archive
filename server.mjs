@@ -104,5 +104,5 @@ const server = createServer(async (request, response) => {
 
 server.listen(port, host, () => {
   const base = `http://${host}:${server.address().port}`;
-  console.log(`回声档案 ECHO ARCHIVE\n专辑榜单 ${base}/albums/\n音乐人榜 ${base}/artists/\n作品指数 ${base}/works/`);
+  console.log(`专辑榜单 ${base}/albums/\n音乐人榜 ${base}/artists/\n作品指数 ${base}/works/`);
 });

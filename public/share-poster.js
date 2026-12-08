@@ -8,11 +8,11 @@ const soft = '#566461';
 const sans = 'DM, "Microsoft YaHei Light", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 const fallbackTone = { color: '#abc3bf', ink: '#263c39' };
 const width = 1200;
-const margin = 52;
+const margin = 40;
 const bodyWidth = width - 2 * margin;
-const gutter = 15;
+const gutter = 20;
 const artInset = 4;
-const footerHeight = 251;
+const footerPadding = 32;
 const coverTimeout = 4200;
 const coverConcurrency = 8;
 const paletteSample = 48;
@@ -21,46 +21,44 @@ const qrMaxEdge = 220;
 const nameLineHeight = 29;
 const words = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
 const characters = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-const closingMark = /^[、。，．！？；：）］｝〉》」』】〕〗〙〛”’…％]/u;
+const closingMark = /^[.,!?;:%)\]}、。，．！？；：）］｝〉》」』】〕〗〙〛”’…％]/u;
+const openingMark = /[(\[{（［｛〈《「『【〔〖〘〚“‘]$/u;
 const text = (value) => String(value ?? '').replace(/\s+/gu, ' ').trim();
 const segments = (value, segmenter) => segmenter ? Array.from(segmenter.segment(value), ({ segment }) => segment) : Array.from(value);
 
+// Keep brackets and trailing punctuation with their word, even when a long word has to split.
+function breakUnits(value, segmenter, fits) {
+  const units = [];
+  for (const part of segments(value, segmenter)) {
+    const last = units.length - 1;
+    const attached = last >= 0 && (closingMark.test(part) || openingMark.test(units[last]));
+    if (attached && (!fits || fits(units[last] + part))) units[last] += part;
+    else units.push(part);
+  }
+  return units;
+}
+
 function wrapText(context, value, maxWidth, maxLines) {
   const lines = [];
+  const fits = (line) => context.measureText(line).width <= maxWidth;
   let line = '';
   const push = () => {
     if (line.trim()) lines.push(line.trim());
     line = '';
   };
 
-  for (const token of segments(text(value), words)) {
-    if (context.measureText(line + token).width <= maxWidth) {
+  for (const token of breakUnits(text(value), words)) {
+    if (fits(line + token)) {
       line += line ? token : token.trimStart();
       continue;
     }
-    if (line && closingMark.test(token)) {
-      const before = segments(line.trimEnd(), characters);
-      const carry = [];
-      while (before.length) {
-        const part = before.pop();
-        carry.unshift(part);
-        if (!closingMark.test(part)) break;
-      }
-      const next = carry.join('') + token;
-      if (before.length && context.measureText(next).width <= maxWidth) {
-        line = before.join('');
-        push();
-        line = next;
-        continue;
-      }
-    }
     push();
-    if (context.measureText(token.trimStart()).width <= maxWidth) {
+    if (fits(token.trimStart())) {
       line = token.trimStart();
       continue;
     }
-    for (const part of segments(token, characters)) {
-      if (line && context.measureText(line + part).width > maxWidth) push();
+    for (const part of breakUnits(token.trimStart(), characters, fits)) {
+      if (line && !fits(line + part)) push();
       line += part;
     }
   }
@@ -69,7 +67,7 @@ function wrapText(context, value, maxWidth, maxLines) {
 
   const kept = lines.slice(0, maxLines);
   const tail = segments(kept[maxLines - 1], characters);
-  while (tail.length && context.measureText(`${tail.join('')}…`).width > maxWidth) tail.pop();
+  while (tail.length && !fits(`${tail.join('')}…`)) tail.pop();
   kept[maxLines - 1] = `${tail.join('').trimEnd()}…`;
   return kept;
 }
@@ -124,12 +122,13 @@ function positionCards(items, top) {
   const columns = useFiveColumns ? 5 : count > 4 ? 4 : Math.min(count, 2);
   const cardWidth = Math.min(432, Math.floor((bodyWidth - gutter * (columns - 1)) / columns));
   const cardHeight = Math.round(cardWidth * 16 / 9);
+  const rowStart = Math.floor((width - columns * cardWidth - (columns - 1) * gutter) / 2);
   const cards = [];
   let y = top;
 
   for (let first = 0; first < items.length; first += columns) {
     const row = items.slice(first, first + columns);
-    let x = Math.floor((width - row.length * cardWidth - (row.length - 1) * gutter) / 2);
+    let x = rowStart;
     for (const item of row) {
       cards.push({ item, x, y, cardWidth, cardHeight });
       x += cardWidth + gutter;
@@ -170,20 +169,20 @@ function roundedPath(context, x, y, boxWidth, boxHeight, radius) {
 }
 
 function drawStage(context, wave, top, bottom) {
-  const stageHeight = bottom - top;
-  const shade = context.createLinearGradient(0, top, 0, bottom);
+  // Let the sea texture fade into the paper within the first two rows, even on a Top 30.
+  const depth = Math.min(bottom - top, 680);
+  const shade = context.createLinearGradient(0, top, 0, top + depth);
   shade.addColorStop(0, paper);
-  shade.addColorStop(.09, '#c8e1dd');
-  shade.addColorStop(.63, '#d9e8e6');
-  shade.addColorStop(.91, '#e1eeeb');
+  shade.addColorStop(.25, '#e2e8e6');
+  shade.addColorStop(.65, '#e9edeb');
   shade.addColorStop(1, paper);
   context.fillStyle = shade;
-  context.fillRect(0, top, width, stageHeight);
+  context.fillRect(0, top, width, depth);
   if (!wave) return;
 
   const texture = document.createElement('canvas');
   texture.width = width;
-  texture.height = Math.min(stageHeight, 630);
+  texture.height = depth;
   const layer = texture.getContext('2d');
   paintImage(layer, wave, 0, 0, width, texture.height, .46);
   const fade = layer.createLinearGradient(0, 0, 0, texture.height);
@@ -197,7 +196,7 @@ function drawStage(context, wave, top, bottom) {
   layer.fillStyle = fade;
   layer.fillRect(0, 0, width, texture.height);
   context.save();
-  context.globalAlpha = .4;
+  context.globalAlpha = .18;
   context.drawImage(texture, 0, top);
   context.restore();
 }
@@ -207,9 +206,6 @@ function drawCard(context, card, artwork, wave, isAlbum) {
   const image = artwork?.image;
   const tone = artwork?.tone ?? fallbackTone;
   const square = cardWidth - 2 * artInset;
-  roundedPath(context, x, y + 4, cardWidth, cardHeight, 4);
-  context.fillStyle = '#36545526';
-  context.fill();
   roundedPath(context, x, y, cardWidth, cardHeight, 4);
   context.fillStyle = tone.color;
   context.fill();
@@ -230,10 +226,12 @@ function drawCard(context, card, artwork, wave, isAlbum) {
   const title = text(item.title);
   const candidates = isAlbum ? [item.creator, item.genre] : [item.subtitle, item.genre, item.creator];
   const meta = candidates.map(text).find((value) => value && value !== title);
-  const titleFont = `500 ${cardWidth > 235 ? 29 : 26}px ${sans}`;
-  const metaFont = `400 ${cardWidth > 235 ? 22 : 20}px ${sans}`;
-  const lineHeight = cardWidth > 235 ? 34 : 30;
-  const inset = cardWidth > 235 ? 13 : 11;
+  const compact = cardWidth <= 235;
+  const titleFont = `500 ${compact ? 24 : 28}px ${sans}`;
+  const metaFont = `400 ${compact ? 18 : 21}px ${sans}`;
+  const titleLeading = compact ? 27 : 32;
+  const metaLeading = compact ? 22 : 25;
+  const inset = compact ? 11 : 14;
   const available = cardWidth - 2 * inset;
   const bottom = y + cardHeight - inset;
 
@@ -241,12 +239,15 @@ function drawCard(context, card, artwork, wave, isAlbum) {
   context.fillStyle = tone.ink;
   context.font = metaFont;
   const caption = wrapText(context, meta, available, 2);
-  const captionHeight = caption.length * 24;
-  writeLines(context, caption, x + inset, bottom - captionHeight, 24);
+  const captionTop = bottom - caption.length * metaLeading;
+  writeLines(context, caption, x + inset, captionTop, metaLeading);
 
   context.font = titleFont;
-  const lines = wrapText(context, title, available, 3);
-  writeLines(context, lines, x + inset, bottom - lines.length * lineHeight - (caption.length ? captionHeight + 4 : 0), lineHeight);
+  const titleBottom = captionTop - (caption.length ? 5 : 0);
+  const titleTop = y + artInset + square + inset;
+  const maxLines = Math.max(1, Math.min(5, Math.floor((titleBottom - titleTop) / titleLeading)));
+  const lines = wrapText(context, title, available, maxLines);
+  writeLines(context, lines, x + inset, titleBottom - lines.length * titleLeading, titleLeading);
 }
 
 function qrLayout(qr) {
@@ -271,16 +272,15 @@ function drawQr(context, x, y, { qr, scale, edge }) {
 
 function drawHeader(context, isAlbum, limit, count, nameLines) {
   const boardTitle = isAlbum ? 'Album' : 'Artist';
-  const headerInset = 36;
-  const baseline = 72;
+  const baseline = 70;
   context.save();
   context.textBaseline = 'alphabetic';
   context.textAlign = 'left';
   context.fillStyle = ink;
   context.font = `400 64px ${sans}`;
   context.letterSpacing = '-3px';
-  context.fillText(boardTitle, headerInset, baseline);
-  const nextX = headerInset + context.measureText(boardTitle).width + 24;
+  context.fillText(boardTitle, margin, baseline);
+  const nextX = margin + context.measureText(boardTitle).width + 24;
   context.fillStyle = soft;
   context.font = `500 20px ${sans}`;
   context.letterSpacing = '2.8px';
@@ -288,44 +288,29 @@ function drawHeader(context, isAlbum, limit, count, nameLines) {
 
   context.letterSpacing = '0px';
   context.textAlign = 'right';
-  context.font = `400 25px ${sans}`;
-  context.fillText('2026年度私选 · Echo Archive', width - headerInset, 40);
-  context.font = `400 20px ${sans}`;
-  context.fillText(`${count} / ${limit}`, width - headerInset, baseline);
+  context.font = `400 23px ${sans}`;
+  const edition = count === limit ? '2026年度私选' : `2026年度私选   ·   ${count} / ${limit}`;
+  context.fillText(edition, width - margin, baseline);
 
   context.textAlign = 'left';
   context.textBaseline = 'top';
   context.font = `400 25px ${sans}`;
-  writeLines(context, nameLines, headerInset, 90, nameLineHeight);
+  writeLines(context, nameLines, margin, 88, nameLineHeight);
   context.restore();
 }
 
 function drawFooter(context, top, code) {
-  const pill = '扫码看这份收藏';
-  const pillY = top + Math.floor(footerHeight / 2) - 42;
+  const label = '扫码查看/生成自己的2026私藏';
+  context.font = `400 28px ${sans}`;
+  const labelWidth = context.measureText(label).width;
+  const gap = 28;
+  const left = Math.round((width - labelWidth - gap - code.edge) / 2);
+  const qrX = Math.round(left + labelWidth + gap);
   context.textBaseline = 'middle';
-  context.font = `400 26px ${sans}`;
-  roundedPath(context, margin, pillY, context.measureText(pill).width + 36, 47, 23);
-  context.fillStyle = '#e7eeec';
-  context.fill();
-  context.fillStyle = '#3e5753';
-  context.fillText(pill, margin + 18, pillY + 23);
-  context.textBaseline = 'top';
-  context.font = `400 21px ${sans}`;
   context.fillStyle = soft;
-  context.fillText('也能做一份自己的收藏', margin + 18, pillY + 58);
-
-  const qrEdge = code.edge;
-  const rightX = width - margin - qrEdge;
-  const qrY = top + Math.floor((footerHeight - qrEdge) / 2);
-  roundedPath(context, rightX - 5, qrY - 5, qrEdge + 10, qrEdge + 10, 8);
-  context.fillStyle = '#fff';
-  context.fill();
-  context.strokeStyle = '#d8e2df';
-  context.lineWidth = 1;
-  context.stroke();
-  drawQr(context, rightX, qrY, code);
-  return { left: rightX, top: qrY, edge: qrEdge };
+  context.fillText(label, left, top + code.edge / 2);
+  drawQr(context, qrX, top, code);
+  return { left: qrX, top, edge: code.edge };
 }
 
 export async function createSharePoster({ board, limit, name, items }, displayed = new Map(), signal, sharing) {
@@ -354,10 +339,10 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   if (!context) throw new Error('当前浏览器无法绘制海报。');
   context.font = `400 25px ${sans}`;
   const nameLines = wrapText(context, name, bodyWidth - 140, 2);
-  const gridTop = 118 + nameLines.length * nameLineHeight;
+  const gridTop = 112 + nameLines.length * nameLineHeight;
   const layout = positionCards(records, gridTop);
-  const footerY = layout.bottom + 45;
-  canvas.height = footerY + footerHeight;
+  const footerY = layout.bottom + footerPadding;
+  canvas.height = footerY + code.edge + footerPadding;
 
   context.fillStyle = paper;
   context.fillRect(0, 0, width, canvas.height);
