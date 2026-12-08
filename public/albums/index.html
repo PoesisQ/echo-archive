@@ -7,16 +7,15 @@
   <meta name="description" content="专辑的横向收藏。">
   <title>Album Top 10 · 2026年度私选</title>
   <link rel="stylesheet" href="../style.css?v=10">
-  <link rel="stylesheet" href="../music/style.css?v=4">
+  <link rel="stylesheet" href="../music/style.css?v=5">
   <link rel="stylesheet" href="../music/detail.css?v=3">
   <link rel="stylesheet" href="../album-picker.css?v=9">
-  <script type="module" src="../music/page.js?v=15"></script>
+  <script type="module" src="../music/page.js?v=16"></script>
 </head>
 <body class="poster-page" data-board="albums">
   <a class="skip" href="#main">跳到内容</a>
   <header class="poster-header"><div class="poster-wrap poster-topbar">
     <nav class="poster-nav" aria-label="音乐收藏"><a href="../albums/" data-music-route aria-current="page">专辑</a><a href="../artists/" data-music-route>音乐人</a></nav>
-    <p class="music-edition">2026年度私选</p>
     <div class="poster-header-tools">
       <nav class="music-size-switch" aria-label="收藏上限">
         <span aria-hidden="true">Top</span>
@@ -29,7 +28,11 @@
     </div>
   </div></header>
   <main id="main">
-    <div class="poster-wrap poster-intro"><h1 class="music-heading">Album <span class="music-heading-limit" data-size-title>Top 10</span></h1>
+    <div class="poster-wrap poster-intro">
+      <hgroup class="music-title-group">
+        <h1 class="music-heading">Album <span class="music-heading-limit" data-size-title>Top 10</span></h1>
+        <p class="music-edition"><span class="music-edition-year">2026</span>年度私选</p>
+      </hgroup>
       <div class="poster-add">
         <button class="button ghost" data-action="start-own" id="start-own" hidden>从空收藏开始</button>
         <button class="button ghost" type="button" data-action="pick-music" id="pick-music" aria-haspopup="dialog" hidden>挑选 Top 10</button>
