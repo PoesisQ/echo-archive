@@ -32,12 +32,9 @@
 }
 
 .album-picker {
-  --trace-draw: 550ms;
-  --trace-hold: 400ms;
-  --trace-settle: 190ms;
-  --trace-settle-delay: calc(var(--trace-draw) + var(--trace-hold));
-  --trace-selected-stroke: color-mix(in srgb, var(--accent) 72%, var(--panel));
-  --trace-selected-width: 1.4px;
+  --picker-blue: #486b9c;
+  --picker-rim: color-mix(in srgb, var(--picker-blue) 80%, white);
+  --picker-glint: color-mix(in srgb, var(--picker-blue) 18%, white);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -98,7 +95,10 @@
   background: var(--light);
 }
 
-.album-picker-tile:focus-visible { outline-offset: 2px; }
+.album-picker-tile:focus-visible {
+  outline: 2px solid var(--picker-blue);
+  outline-offset: 3px;
+}
 
 .album-picker-tile > .album-picker-art {
   width: 100%;
@@ -137,8 +137,8 @@
   /* The path spans 96 of the 100 viewBox units. Put its stroke on the artwork edge. */
   transform: scale(calc(100 / 96));
   fill: none;
-  stroke: var(--trace-selected-stroke);
-  stroke-width: var(--trace-selected-width);
+  stroke: var(--picker-rim);
+  stroke-width: 2.4;
   stroke-linecap: round;
   opacity: 0;
   pointer-events: none;
@@ -151,14 +151,8 @@
   vector-effect: none;
 }
 
-.album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace {
-  animation: album-picker-settle var(--trace-settle) ease-out var(--trace-settle-delay) both;
-}
-
 .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace path {
-  animation:
-    album-picker-perimeter var(--trace-draw) linear forwards,
-    album-picker-closed-ring var(--trace-draw) step-end forwards;
+  animation: album-picker-settle 240ms ease-out both;
 }
 
 .album-picker-check {
@@ -170,10 +164,10 @@
   width: 18px;
   height: 18px;
   place-items: center;
-  border: 1px solid #fff9;
+  border: 1px solid var(--picker-glint);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--button-text);
+  background: var(--picker-blue);
+  color: white;
   pointer-events: none;
 }
 
@@ -198,30 +192,22 @@
 
 .album-picker-actions { display: flex; justify-content: end; gap: 8px; }
 
-@keyframes album-picker-perimeter {
-  from { stroke-dashoffset: 100; }
-  to { stroke-dashoffset: 0; }
-}
-
-@keyframes album-picker-closed-ring {
-  from { stroke-dasharray: 100 100; }
-  to { stroke-dasharray: none; }
-}
-
 @keyframes album-picker-settle {
   from {
-    stroke: #eafffb;
-    stroke-width: 1.7px;
-    filter: drop-shadow(0 0 3px #baf4e8);
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 100;
+    stroke: var(--picker-glint);
+    filter: drop-shadow(0 0 2px var(--picker-blue));
   }
+  72% { stroke-dasharray: 100 100; stroke-dashoffset: 0; }
   to {
-    stroke: var(--trace-selected-stroke);
-    stroke-width: var(--trace-selected-width);
-    filter: drop-shadow(0 0 0 transparent);
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    stroke: var(--picker-rim);
+    filter: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace,
   .album-picker-tile[aria-pressed='true'][data-tracing] .album-picker-trace path { animation: none; }
 }

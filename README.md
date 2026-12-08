@@ -1,6 +1,6 @@
 # 音乐收藏与作品指数
 
-公开音乐站默认打开 [专辑海报版 B](https://poesisq.github.io/echo-archive/b/albums/)。音乐人也有 [海报版 B](https://poesisq.github.io/echo-archive/b/artists/)，原目录版分别位于 [专辑 A](https://poesisq.github.io/echo-archive/albums/) 和 [音乐人 A](https://poesisq.github.io/echo-archive/artists/)。顶栏可切换 Top 10、15、20 或 30，同一浏览器中的不同上限和版式共用收藏。海报版等宽展示、没有名次，可以横滑、拖动，或用方向键和鼠标滚轮浏览。点击海报展开同色双卡详情，可以用 Esc 或点击外部关闭。
+公开音乐站默认打开专辑收藏，可从顶栏切换到音乐人收藏。每个收藏都支持 Top 10、15、20 和 30，各档位共用同一份本地档案。专辑和音乐人以等宽海报横向陈列，可以拖动、横滑、滚动鼠标滚轮或按方向键浏览。点击海报展开同色双卡详情，按 Esc 或点击外部即可关闭。[专辑收藏](https://poesisq.github.io/echo-archive/albums/) · [音乐人收藏](https://poesisq.github.io/echo-archive/artists/)
 
 [作品指数](https://poesisq.github.io/recommendation-index/) 由独立 GitHub Pages 项目发布。曾用公开音乐站旧入口保存过作品的访客，在同一浏览器首次访问新站时会复制旧档案。收藏和评分保存在各自浏览器里。
 
@@ -10,8 +10,8 @@
 
 | 站点 | 本地地址 | 功能 |
 | --- | --- | --- |
-| 专辑 Top 10 | [海报版](http://127.0.0.1:4173/b/albums/) · [目录版](http://127.0.0.1:4173/albums/) | 搜索并保存专辑、创作者、流派、日期、封面和笔记。 |
-| 音乐人 Top 10 | [海报版](http://127.0.0.1:4173/b/artists/) · [目录版](http://127.0.0.1:4173/artists/) | 搜索并保存音乐人或乐队、地区、流派、照片和笔记。 |
+| 专辑 Top 10 | [打开专辑收藏](http://127.0.0.1:4173/albums/) | 搜索并保存专辑、创作者、流派、日期、封面和笔记。 |
+| 音乐人 Top 10 | [打开音乐人收藏](http://127.0.0.1:4173/artists/) | 搜索并保存音乐人或乐队、地区、流派、照片和笔记。 |
 | 作品推荐指数 | [打开作品指数](http://127.0.0.1:4173/works/) | 搜索作品、记录 0–10 分和评分理由、查看历史与日 K 线。按当前评分自动进入梯队，两部作品可交换评分并保留历史。 |
 
 ## 本地存取

@@ -1,49 +1,48 @@
 <!doctype html>
-<!-- 音乐人画像和名次优先，添加音乐人为主要操作，目录可切换和编辑。沿用 8 px 间距与蓝灰表面。 -->
+<!-- 同等大小的音乐人海报是主体。添加音乐人为主要操作，详情随照片展开。 -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="在本地整理你收藏的音乐人。">
-  <title>音乐人 Top 10</title>
+  <meta name="description" content="音乐人的横向收藏。">
+  <title>Artist Top 10 · 2026年度私选 · Echo Archive</title>
   <link rel="stylesheet" href="../style.css?v=10">
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="../album-picker.css?v=8">
-  <script type="module" src="./page.js?v=11"></script>
+  <link rel="stylesheet" href="../music/style.css?v=3">
+  <link rel="stylesheet" href="../music/detail.css?v=3">
+  <link rel="stylesheet" href="../album-picker.css?v=9">
+  <script type="module" src="../music/page.js?v=13"></script>
 </head>
-<body class="artist-page" data-board="artists">
+<body class="poster-page" data-board="artists">
   <a class="skip" href="#main">跳到内容</a>
-  <header class="site-header collection-header">
-    <div class="wrap header-inner">
-      <nav class="site-nav" aria-label="收藏导航"><a href="../albums/" data-music-route>专辑</a><a href="../artists/" data-music-route aria-current="page">音乐人</a></nav>
-      <div class="header-tools">
-        <nav class="music-size-switch" aria-label="收藏上限">
-          <span aria-hidden="true">Top</span>
-          <a href="?limit=10" data-music-limit="10" aria-label="Top 10" aria-current="page">10</a><span aria-hidden="true">·</span>
-          <a href="?limit=15" data-music-limit="15" aria-label="Top 15">15</a><span aria-hidden="true">·</span>
-          <a href="?limit=20" data-music-limit="20" aria-label="Top 20">20</a><span aria-hidden="true">·</span>
-          <a href="?limit=30" data-music-limit="30" aria-label="Top 30">30</a>
-        </nav>
-        <a class="layout-switch" href="../b/artists/" data-music-route>版式 B</a><button class="local-button" type="button" data-action="data">本地档案</button>
-      </div>
+  <header class="poster-header"><div class="poster-wrap poster-topbar">
+    <nav class="poster-nav" aria-label="音乐收藏"><a href="../albums/" data-music-route>专辑</a><a href="../artists/" data-music-route aria-current="page">音乐人</a></nav>
+    <p class="music-edition"><span>2026年度私选</span><span lang="en">Echo Archive</span></p>
+    <div class="poster-header-tools">
+      <nav class="music-size-switch" aria-label="收藏上限">
+        <span aria-hidden="true">Top</span>
+        <a href="?limit=10" data-music-limit="10" aria-label="Top 10" aria-current="page">10</a><span aria-hidden="true">·</span>
+        <a href="?limit=15" data-music-limit="15" aria-label="Top 15">15</a><span aria-hidden="true">·</span>
+        <a href="?limit=20" data-music-limit="20" aria-label="Top 20">20</a><span aria-hidden="true">·</span>
+        <a href="?limit=30" data-music-limit="30" aria-label="Top 30">30</a>
+      </nav>
+      <button class="local-button" data-action="data">本地档案</button>
     </div>
-  </header>
-  <main class="wrap" id="main">
-    <div class="page-intro collection-intro">
-      <h1 class="music-heading">Artist <span class="music-heading-limit" data-size-title>Top 10</span></h1>
-      <div class="intro-actions">
-        <button class="button primary" type="button" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加音乐人</button>
+  </div></header>
+  <main id="main">
+    <div class="poster-wrap poster-intro"><h1 class="music-heading">Artist <span class="music-heading-limit" data-size-title>Top 10</span></h1>
+      <div class="poster-add">
+        <button class="button ghost" data-action="start-own" id="start-own" hidden>从空收藏开始</button>
         <button class="button ghost" type="button" data-action="pick-music" id="pick-music" aria-haspopup="dialog" hidden>挑选 Top 10</button>
         <button class="button ghost" type="button" data-action="share-music" id="share-music" hidden>分享收藏</button>
-        <button class="button ghost" data-action="start-own" id="start-own" hidden>从空收藏开始</button>
+        <button class="button primary" data-action="add"><span class="plus" aria-hidden="true">+</span> 添加音乐人</button>
       </div>
     </div>
-    <div id="featured" class="featured-slot" aria-live="polite"></div>
-    <section class="directory" id="directory" aria-labelledby="directory-title">
-      <div class="section-head"><h2 id="directory-title">音乐人目录</h2><div class="section-tools"><span id="count" class="record-count"></span><button class="button ghost small" id="manage-button" data-action="manage">编辑排序</button></div></div>
-      <div id="ranking"><p class="empty">正在读取本地榜单…</p></div>
+    <section class="poster-stage" aria-label="音乐人收藏">
+      <div class="poster-window" id="poster-window"><div id="ranking" class="poster-rail" tabindex="0" aria-label="横向浏览音乐人"><p class="poster-empty">正在读取本地收藏…</p></div></div>
     </section>
+    <div class="poster-wrap poster-controls"><p id="count" aria-live="polite"></p><div class="poster-progress" aria-hidden="true"><span></span></div><div class="poster-nav-controls" id="poster-nav-controls" role="group" aria-label="翻页" hidden><button class="poster-arrow" id="previous" aria-label="上一组">←</button><span class="poster-arrow-separator" aria-hidden="true">·</span><button class="poster-arrow" id="next" aria-label="下一组">→</button></div></div>
   </main>
+  <dialog id="poster-detail" aria-labelledby="poster-title"></dialog>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

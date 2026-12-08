@@ -87,8 +87,10 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'content-type': mime['.js'], 'cache-control': 'no-cache' });
       return response.end(request.method === 'HEAD' ? undefined : 'export const localServer = true;');
     }
-    if (path === '/' || boards.has(namespace) && path === `/${namespace}`) {
-      response.writeHead(302, { location: path === '/' ? '/albums/' : `${path}/` });
+    const legacyBoard = /^\/b\/(albums|artists)(?:\/index\.html|\/)?$/.exec(path)?.[1];
+    if (legacyBoard || path === '/' || boards.has(namespace) && path === `/${namespace}`) {
+      const destination = legacyBoard ? `/${legacyBoard}/` : path === '/' ? '/albums/' : `${path}/`;
+      response.writeHead(302, { location: destination + url.search });
       return response.end();
     }
     if (namespace === 'artwork') return await serveFile(request, response, store.artworkPath, path.slice('/artwork/'.length));
