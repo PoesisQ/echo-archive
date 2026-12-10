@@ -154,7 +154,7 @@ function showShare(collection) {
     generate.disabled = true;
     showStatus('正在读取封面并生成分享图…');
     try {
-      const { createSharePoster } = await import('./share-poster.js?v=17').catch(() => {
+      const { createSharePoster } = await import('./share-poster.js?v=18').catch(() => {
         throw new Error('海报模块暂时无法加载，请刷新页面后重试。');
       });
       const sharing = await shareLink(version, snapshot);
