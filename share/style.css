@@ -52,10 +52,13 @@
 .share-heading {
   min-width: 0;
   max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.share-heading:not(:has(.music-heading-limit)) {
   font-size: clamp(2rem, 4.4vw, 3.75rem);
   line-height: 1.14;
   letter-spacing: -.035em;
-  overflow-wrap: anywhere;
 }
 
 .share-list {
