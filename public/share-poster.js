@@ -17,6 +17,10 @@ const coverConcurrency = 8;
 const paletteSample = 48;
 const qrQuietZone = 4;
 const qrMaxEdge = 220;
+const headingFont = `400 104px ${sans}`;
+const limitFont = `500 26px ${sans}`;
+const editionFont = `400 26px ${sans}`;
+const headingBaseline = 96;
 const nameLineHeight = 29;
 const words = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
 const characters = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -270,35 +274,34 @@ function drawQr(context, x, y, { qr, scale }) {
 
 function drawHeader(context, isAlbum, limit, count, nameLines) {
   const boardTitle = isAlbum ? 'Album' : 'Artist';
-  const baseline = 70;
   context.save();
   context.textBaseline = 'alphabetic';
   context.textAlign = 'left';
   context.fillStyle = ink;
-  context.font = `400 64px ${sans}`;
-  context.letterSpacing = '-3px';
-  context.fillText(boardTitle, margin, baseline);
+  context.font = headingFont;
+  context.letterSpacing = '-5px';
+  context.fillText(boardTitle, margin, headingBaseline);
   const nextX = margin + context.measureText(boardTitle).width + 24;
   context.fillStyle = soft;
-  context.font = `500 20px ${sans}`;
+  context.font = limitFont;
   context.letterSpacing = '2.8px';
   const limitLabel = `TOP ${limit}`;
-  context.fillText(limitLabel, nextX, baseline);
+  context.fillText(limitLabel, nextX, headingBaseline);
   const limitEnd = nextX + context.measureText(limitLabel).width;
   context.letterSpacing = '.6px';
-  context.font = `400 22px ${sans}`;
-  context.fillText('·', limitEnd + 14, baseline);
-  context.fillText('2026 年度私选', limitEnd + 33, baseline);
+  context.font = editionFont;
+  context.fillText('·', limitEnd + 14, headingBaseline);
+  context.fillText('2026 年度私选', limitEnd + 33, headingBaseline);
 
   context.letterSpacing = '0px';
   context.textAlign = 'right';
   context.font = `400 23px ${sans}`;
-  if (count !== limit) context.fillText(`${count} / ${limit}`, width - margin, baseline);
+  if (count !== limit) context.fillText(`${count} / ${limit}`, width - margin, headingBaseline);
 
   context.textAlign = 'left';
   context.textBaseline = 'top';
   context.font = `400 25px ${sans}`;
-  writeLines(context, nameLines, margin, 89, nameLineHeight);
+  writeLines(context, nameLines, margin, headingBaseline + 16, nameLineHeight);
   context.restore();
 }
 
@@ -349,8 +352,8 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   const wavePromise = loadImage(new URL('./media/night-tide.png', import.meta.url).href, 1600, signal);
   await Promise.race([
     Promise.allSettled([
-      document.fonts?.load('400 64px DM'),
-      document.fonts?.load('500 20px DM'),
+      document.fonts?.load(headingFont),
+      document.fonts?.load(limitFont),
     ]),
     new Promise((resolve) => setTimeout(resolve, 1400)),
   ]);
@@ -361,7 +364,7 @@ export async function createSharePoster({ board, limit, name, items }, displayed
   if (!context) throw new Error('当前浏览器无法绘制海报。');
   context.font = `400 25px ${sans}`;
   const nameLines = wrapText(context, name, bodyWidth, 2);
-  const gridTop = 112 + nameLines.length * nameLineHeight;
+  const gridTop = headingBaseline + 36 + nameLines.length * nameLineHeight;
   const layout = positionCards(records, gridTop);
   const footerY = layout.bottom + gutter / 2;
   canvas.height = footerY + code.edge + gutter;
