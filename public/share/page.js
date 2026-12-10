@@ -214,11 +214,12 @@ async function showCollection() {
   if (controller.signal.aborted) return;
 
   const { board, limit, name, items } = collection;
-  const boardName = boardLabels[board];
+  const boardTitle = board === 'albums' ? 'Album' : 'Artist';
   const size = `Top ${limit}`;
-  const heading = name || boardName + '收藏';
-  if (heading === `${boardName} ${size}`) {
-    title.replaceChildren(boardName + ' ', element('span', 'music-heading-limit', size));
+  const defaultHeading = `${boardTitle} ${size}`;
+  const heading = !name || name === `${boardLabels[board]} ${size}` ? defaultHeading : name;
+  if (heading === defaultHeading) {
+    title.replaceChildren(boardTitle + ' ', element('span', 'music-heading-limit', size));
   } else {
     title.textContent = heading;
   }
